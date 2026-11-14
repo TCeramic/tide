@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { SearchHit } from "../shared/contract";
-import { SIMILAR_API, buildTideToday, countsAsSkip, isThin, likedTargetFromSession, pickLikedPlaylistId, type ListenEvent } from "./tide-today";
+import { SIMILAR_API, buildTideToday, composeTideToday, countsAsSkip, isThin, likedTargetFromSession, nextTideBoundary, pickLikedPlaylistId, pickTideSeeds, tideDayKey, type ListenEvent } from "./tide-today";
 
 function play(id: string, at: number, kind: ListenEvent["kind"] = "play"): ListenEvent {
   return { id, title: id, artist: "潮汐", durationMs: 1000, at, kind };
@@ -109,5 +109,55 @@ describe("tide today", () => {
     assert.equal(countsAsSkip("loading", 0), true);
     assert.equal(countsAsSkip("playing", 30_000), false);
     assert.equal(countsAsSkip("paused", 0), false);
+  });
+});
+
+describe("tide today · daily explore", () => {
+  const song = (id: string, artist = `A${id}`): SearchHit => ({ id, title: `Song ${id}`, artist, durationMs: 200_000, playable: true });
+  const at = (id: string, ms: number, kind: "play" | "skip" = "play"): ListenEvent => ({ id, title: "t", artist: "a", durationMs: 1, at: ms, kind });
+
+  it("keys the day by local 06:00 and finds the next boundary", () => {
+    assert.equal(tideDayKey(new Date(2026, 10, 14, 5, 59)), "2026-11-13");
+    assert.equal(tideDayKey(new Date(2026, 10, 14, 6, 0)), "2026-11-14");
+    assert.equal(tideDayKey(new Date(2026, 0, 1, 1)), "2025-12-31");
+    assert.deepEqual(nextTideBoundary(new Date(2026, 10, 14, 5)), new Date(2026, 10, 14, 6));
+    assert.deepEqual(nextTideBoundary(new Date(2026, 10, 14, 6)), new Date(2026, 10, 15, 6));
+  });
+
+  it("seeds from liked, recent, unskipped listens and never from skipped ones", () => {
+    const now = 100 * 86_400_000;
+    const events = [at("1", now - 1000), at("1", now - 2000), at("2", now - 3000), at("2", now - 2500, "skip"), at("3", now - 90 * 86_400_000)];
+    const seeds = pickTideSeeds(events, ["50", "51", "52"], () => 0.5, now, 4);
+    assert.ok(seeds.includes("1"));
+    assert.ok(!seeds.includes("2"), "a skipped track outweighs one play");
+    assert.ok(!seeds.includes("3"), "listens older than the window are ignored");
+    assert.equal(seeds.length, 4);
+    assert.equal(seeds.filter((id) => id.startsWith("5")).length, 3, "liked tracks fill the remaining seats");
+  });
+
+  it("offers only unheard, unowned songs, rotates seeds and caps each artist at two", () => {
+    const list = composeTideToday([at("1", 1)], {
+      similarBySeed: [
+        [song("1"), song("10", "X"), song("11", "X"), song("12", "X"), song("13")],
+        [song("20"), song("21"), song("90")],
+      ],
+      owned: new Set(["90"]),
+      signedIn: true,
+    });
+    assert.deepEqual(list.hits.map((hit) => hit.id), ["10", "20", "11", "21", "13"]);
+    assert.equal(list.message, null);
+  });
+
+  it("avoids songs handed out recently unless the pool runs dry, and says so", () => {
+    const pool = [song("10"), song("11"), song("12")];
+    const fresh = composeTideToday([], { similarBySeed: [pool], recent: new Set(["11"]), signedIn: true });
+    assert.deepEqual(fresh.hits.map((hit) => hit.id), ["10", "12", "11"]);
+    assert.match(fresh.message ?? "", /最近推过/);
+  });
+
+  it("falls back to recent favourites when nothing similar comes back", () => {
+    const events: ListenEvent[] = [{ id: "5", title: "Fav", artist: "Me", durationMs: 1, at: 1, kind: "play" }];
+    const list = composeTideToday(events, { similarBySeed: [], signedIn: false });
+    assert.deepEqual(list.hits.map((hit) => hit.id), ["5"]);
   });
 });

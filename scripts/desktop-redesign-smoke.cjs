@@ -90,6 +90,7 @@ function makeFixtureData(port) {
       fixtureSetPlayback: patch => { Object.assign(snapshot, patch); notify('onPlayback', { ...snapshot }); },
       tidePlaylists: async () => tideLists,
       tideToday: async () => ({ ok: true, hits, message: null }),
+      onTideToday: () => () => undefined,
       dailyRecommend: async () => ({ ok: true, kind: 'songs', hits }),
       // `/personalized` shape: enough rows to exercise the separator + cards under 我的歌单.
       // 12 张 = 一页半，用来验证「换一批」在池子里轮换时页面不会重复或清空。

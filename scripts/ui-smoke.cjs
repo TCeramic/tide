@@ -35,6 +35,7 @@ const server = http.createServer((req,res)=>{if(req.url==='/fixture.wav'){const 
 
   window.fixtureTodayGeneration=0; window.fixtureReplaced=0;
   window.tide=new Proxy({mediaKeys:{},
+    onTideToday:()=>()=>undefined,
     tideToday:async refresh=>{if(refresh)window.fixtureTodayGeneration++;window.fixtureTodayRows=Array.from({length:20},(_,i)=>({...tracks[0],id:String(500+window.fixtureTodayGeneration*20+i),title:`潮汐 ${window.fixtureTodayGeneration}-${i+1}`}));return {ok:true,hits:window.fixtureTodayRows,message:null};},
     replaceUpcoming:async rows=>{window.fixtureReplaced++;const current=snapshot.queue[snapshot.index];snapshot.queue=[current,...rows.filter(h=>h.id!==current.id)];snapshot.index=0;listeners.onPlayback?.forEach(f=>f({...snapshot}));return {...snapshot};},
     windowAction:async action=>window.fixtureActions.push(action),

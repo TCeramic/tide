@@ -1639,6 +1639,97 @@ public class MainActivity extends Activity {
     }
   }
 
+  /** The 今日潮汐 day in the system time zone; it turns over at 06:00 local time. */
+  private static String tideDayKey() {
+    return java.time.LocalDateTime.now().minusHours(6).toLocalDate().toString();
+  }
+
+  /** Ids handed out over the last seven tide days, so a new list explores instead of repeating. */
+  private Set<String> recentTideServed() {
+    Set<String> out = new HashSet<>();
+    try {
+      JSONObject served = new JSONObject(prefs.getString("tideServed", "{}"));
+      for (Iterator<String> days = served.keys(); days.hasNext(); ) {
+        JSONArray ids = served.optJSONArray(days.next());
+        if (ids != null) for (int i = 0; i < ids.length(); i++) out.add(ids.optString(i));
+      }
+    } catch (Exception ignored) {
+    }
+    return out;
+  }
+
+  private void rememberTideServed(String day, List<Song> songs) {
+    try {
+      JSONObject served = new JSONObject(prefs.getString("tideServed", "{}"));
+      JSONArray today = served.optJSONArray(day) == null ? new JSONArray() : served.getJSONArray(day);
+      Set<String> known = new HashSet<>();
+      for (int i = 0; i < today.length(); i++) known.add(today.optString(i));
+      for (Song s : songs) if (known.add(s.id)) today.put(s.id);
+      served.put(day, today);
+      ArrayList<String> days = new ArrayList<>();
+      for (Iterator<String> it = served.keys(); it.hasNext(); ) days.add(it.next());
+      Collections.sort(days);
+      for (int i = 0; i < days.size() - 7; i++) served.remove(days.get(i));
+      prefs.edit().putString("tideServed", served.toString()).apply();
+    } catch (Exception ignored) {
+    }
+  }
+
+  /**
+   * Same rules as desktop: seeds come from the queue and liked songs, each seed's similar songs
+   * take turns, songs already in the queue/liked or handed out this week are skipped first, and
+   * an artist appears at most twice so the list stays close to the user's taste.
+   */
+  private ArrayList<Song> composeTideToday(Cloud cloud) {
+    PlaybackService current = service();
+    List<Song> queue = current == null ? Song.read(this, "queue") : new ArrayList<>(current.queue);
+    LinkedHashMap<String, Song> owned = new LinkedHashMap<>();
+    for (Song s : queue) owned.put(s.id, s);
+    for (Song s : Song.read(this, "favorites")) owned.put(s.id, s);
+    ArrayList<Song> seeds = new ArrayList<>();
+    for (Song s : owned.values()) if (s.uri.isEmpty() && !Sources.isThirdParty(s.id) && s.id.matches("[0-9]{1,20}")) seeds.add(s);
+    Collections.shuffle(seeds);
+    ArrayList<List<Song>> pools = new ArrayList<>();
+    for (int i = 0; i < Math.min(6, seeds.size()); i++) {
+      try { pools.add(cloud.similar(seeds.get(i).id)); } catch (Exception ignored) { pools.add(new ArrayList<>()); }
+    }
+    List<Song> daily = new ArrayList<>();
+    try { daily = cloud.daily(); } catch (Exception ignored) {}
+    Set<String> recent = recentTideServed();
+    ArrayList<Song> picked = new ArrayList<>();
+    Set<String> pickedIds = new HashSet<>();
+    Map<String, Integer> artists = new HashMap<>();
+    for (int pass = 0; pass < 2 && picked.size() < 20; pass++) {
+      boolean avoidRecent = pass == 0;
+      int[] cursor = new int[pools.size()];
+      boolean progressed = true;
+      while (picked.size() < 20 && progressed) {
+        progressed = false;
+        for (int p = 0; p < pools.size() && picked.size() < 20; p++) {
+          List<Song> pool = pools.get(p);
+          while (cursor[p] < pool.size()) {
+            Song s = pool.get(cursor[p]++);
+            progressed = true;
+            if (takeTide(s, avoidRecent, owned.keySet(), recent, pickedIds, artists, picked)) break;
+          }
+        }
+      }
+      for (Song s : daily) if (picked.size() < 20) takeTide(s, avoidRecent, owned.keySet(), recent, pickedIds, artists, picked);
+    }
+    return picked;
+  }
+
+  private static boolean takeTide(Song s, boolean avoidRecent, Set<String> owned, Set<String> recent, Set<String> pickedIds, Map<String, Integer> artists, List<Song> picked) {
+    if (s.id.isEmpty() || owned.contains(s.id) || pickedIds.contains(s.id) || (avoidRecent && recent.contains(s.id))) return false;
+    String artist = s.artist.split(" / ")[0].trim().toLowerCase(Locale.ROOT);
+    int count = artists.containsKey(artist) ? artists.get(artist) : 0;
+    if (count >= 2) return false;
+    artists.put(artist, count + 1);
+    pickedIds.add(s.id);
+    picked.add(s);
+    return true;
+  }
+
   private void sourceSearch(JSONObject data) {
     final String source = data.optString("source"), key = data.optString("key", "").trim();
     final int offset = Math.max(0, Math.min(1000, data.optInt("offset")));
@@ -1814,18 +1905,16 @@ public class MainActivity extends Activity {
                 {
                 String userId = prefs.getString("userId", "");
                 boolean refreshDaily = data.optBoolean("refresh", false);
-                boolean cacheMatches = !userId.isEmpty() && userId.equals(prefs.getString("todayTideOwner", ""));
+                String tideDay = tideDayKey();
+                boolean cacheMatches = !userId.isEmpty() && userId.equals(prefs.getString("todayTideOwner", "")) && tideDay.equals(prefs.getString("todayTideDay", ""));
                 songs = !refreshDaily && cacheMatches ? Song.read(this, "daily-tide") : new ArrayList<>();
                 if (songs.isEmpty()) {
-                PlaybackService currentService=service();List<Song> seedQueue=currentService==null?Song.read(this,"queue"):new ArrayList<>(currentService.queue);
-                ArrayList<Song> seeds=new ArrayList<>(seedQueue);Collections.shuffle(seeds);Set<String> seen=new HashSet<>();
-                for(int i=0;i<Math.min(3,seeds.size());i++){Song seed=seeds.get(i);if(seed.uri.isEmpty())try{for(Song candidate:cloud.similar(seed.id))if(seen.add(candidate.id))songs.add(candidate);}catch(Exception ignored){}}
-                if(songs.size()<20)for(Song candidate:cloud.daily())if(seen.add(candidate.id))songs.add(candidate);
-                Collections.shuffle(songs);if(songs.size()>40)songs=new ArrayList<>(songs.subList(0,40));
-                if (!userId.isEmpty()) {
-                  Song.save(this, "daily-tide", songs);
-                  prefs.edit().putString("todayTideOwner", userId).apply();
-                }
+                  songs = composeTideToday(cloud);
+                  if (!userId.isEmpty() && !songs.isEmpty()) {
+                    Song.save(this, "daily-tide", songs);
+                    rememberTideServed(tideDay, songs);
+                    prefs.edit().putString("todayTideOwner", userId).putString("todayTideDay", tideDay).apply();
+                  }
                 }
                 collectionRows.clear();
                 collectionRows.addAll(songs);

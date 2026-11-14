@@ -84,6 +84,7 @@ export const Ipc = {
   fail: "tide:cmd:fail",
   media: "tide:media",
   tideToday: "tide:today",
+  tideTodayChanged: "tide:today-changed",
   appearance: "tide:appearance",
   appearanceSet: "tide:appearance:set",
   localList: "tide:local:list",
@@ -491,6 +492,8 @@ export interface TideBridge {
   /** `/personalized` — recommended playlists for the playlist page; login optional. */
   recommendPlaylists(limit?: number): Promise<ApiFailure | { ok: true; playlists: PlaylistSummary[] }>;
   tideToday(refresh?: boolean): Promise<TideToday | ApiFailure>;
+  /** Fires when the 06:00 rollover builds a new list while the app is open. */
+  onTideToday(listener: (list: TideToday) => void): () => void;
   playHits(hits: SearchHit[], index: number, source?: PlaylistCursor): Promise<PlaybackSnapshot>;
   onMedia(listener: (cue: MediaCue) => void): () => void;
   reportProgress(positionMs: number): void;

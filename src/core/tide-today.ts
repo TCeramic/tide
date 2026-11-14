@@ -237,3 +237,143 @@ export function readTideHits(body: unknown): SearchHit[] {
   }
   return parsed;
 }
+
+/** The daily list turns over at this local hour, so a late-night session keeps yesterday's list. */
+export const TIDE_DAY_START_HOUR = 6;
+const TIDE_LIMIT = 20;
+const PER_ARTIST = 2;
+const SEED_COUNT = 8;
+const LIKED_SEEDS = 2;
+const SEED_WINDOW_MS = 60 * 86_400_000;
+
+/** Local calendar day the list belongs to, using the system time zone. Before 06:00 it is still the previous day. */
+export function tideDayKey(now: Date, startHour = TIDE_DAY_START_HOUR): string {
+  const shifted = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() - startHour, now.getMinutes());
+  const month = String(shifted.getMonth() + 1).padStart(2, "0");
+  const day = String(shifted.getDate()).padStart(2, "0");
+  return `${shifted.getFullYear()}-${month}-${day}`;
+}
+
+/** The next local 06:00 strictly after `now`. */
+export function nextTideBoundary(now: Date, startHour = TIDE_DAY_START_HOUR): Date {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), startHour);
+  return today.getTime() > now.getTime() ? today : new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, startHour);
+}
+
+/**
+ * Seeds for the similar-song search. Recent, repeated, unskipped listens weigh most, so the
+ * list follows what the user is into now; a couple of liked tracks keep it from narrowing.
+ */
+export function pickTideSeeds(
+  events: readonly ListenEvent[],
+  liked: readonly string[] = [],
+  random: () => number = Math.random,
+  now = Date.now(),
+  count = SEED_COUNT,
+): string[] {
+  const scores = new Map<string, number>();
+  for (const event of events) {
+    if (!/^\d{1,20}$/.test(event.id) || now - event.at > SEED_WINDOW_MS) continue;
+    const recency = Math.exp(-Math.max(0, now - event.at) / (21 * 86_400_000));
+    const delta = event.kind === "play" ? recency : -1.5 * recency;
+    scores.set(event.id, (scores.get(event.id) ?? 0) + delta);
+  }
+  const pool = [...scores].filter(([, score]) => score > 0);
+  const historyCount = Math.min(pool.length, liked.length > 0 ? count - LIKED_SEEDS : count);
+  const seeds = weightedSample(pool, historyCount, random);
+  const chosen = new Set(seeds);
+  const spareLiked = liked.filter((id) => /^\d{1,20}$/.test(id) && !chosen.has(id));
+  for (const id of sample(spareLiked, count - seeds.length, random)) seeds.push(id);
+  return seeds;
+}
+
+export interface TideComposeSources {
+  /** One `simi_song` result per seed, in seed order. */
+  similarBySeed: readonly (readonly SearchHit[])[];
+  /** Personalised daily recommend; used only after the similar pools run dry. */
+  daily?: readonly SearchHit[];
+  /** Ids already handed out in the last few tide days. Avoided unless the pool is too thin. */
+  recent?: ReadonlySet<string>;
+  /** Songs the user already owns (the liked playlist). Never offered as new. */
+  owned?: ReadonlySet<string>;
+  signedIn?: boolean;
+  similarFailed?: boolean;
+}
+
+/**
+ * 今日潮汐 · 探索. Every row is a song the user has not played. Seeds take turns so no single
+ * seed's neighbourhood dominates, and an artist appears at most twice, which keeps the list
+ * close to the user's taste without collapsing into one artist's catalogue.
+ */
+export function composeTideToday(events: readonly ListenEvent[], sources: TideComposeSources): TideTodayList {
+  const heard = new Set(events.filter((event) => event.kind === "play").map((event) => event.id));
+  const recent = sources.recent ?? new Set<string>();
+  const picked: SearchHit[] = [];
+  const pickedIds = new Set<string>();
+  const artists = new Map<string, number>();
+  const take = (hit: SearchHit, avoidRecent: boolean): boolean => {
+    if (!isSeedHit(hit) || !hit.playable || heard.has(hit.id) || sources.owned?.has(hit.id) || pickedIds.has(hit.id)) return false;
+    if (avoidRecent && recent.has(hit.id)) return false;
+    const artist = hit.artist.split(" / ")[0]!.trim().toLowerCase();
+    if ((artists.get(artist) ?? 0) >= PER_ARTIST) return false;
+    artists.set(artist, (artists.get(artist) ?? 0) + 1);
+    pickedIds.add(hit.id);
+    picked.push(hit);
+    return true;
+  };
+  const roundRobin = (avoidRecent: boolean) => {
+    const cursors = sources.similarBySeed.map(() => 0);
+    let progressed = true;
+    while (picked.length < TIDE_LIMIT && progressed) {
+      progressed = false;
+      sources.similarBySeed.forEach((pool, seed) => {
+        while (picked.length < TIDE_LIMIT && cursors[seed]! < pool.length) {
+          const hit = pool[cursors[seed]!]!;
+          cursors[seed]! += 1;
+          progressed = true;
+          if (take(hit, avoidRecent)) break;
+        }
+      });
+    }
+  };
+  roundRobin(true);
+  for (const hit of sources.daily ?? []) if (picked.length < TIDE_LIMIT) take(hit, true);
+  const fresh = picked.length;
+  if (picked.length < TIDE_LIMIT) roundRobin(false);
+  for (const hit of sources.daily ?? []) if (picked.length < TIDE_LIMIT) take(hit, false);
+
+  if (picked.length === 0) {
+    const favourites = ranked(events).slice(0, TIDE_LIMIT);
+    if (favourites.length > 0) {
+      return { hits: favourites, message: sources.signedIn ? "相似歌曲暂时没有拉到，先放你最近常听的。" : "登录后会按你听过的歌找新歌，先放你最近常听的。" };
+    }
+    if (sources.similarFailed) return { hits: [], message: sources.signedIn ? "相似歌曲暂时没有拉到。" : SIGNED_OUT_EMPTY };
+    return { hits: [], message: sources.signedIn ? LOGGED_IN_EMPTY : SIGNED_OUT_EMPTY };
+  }
+  if (fresh < picked.length) return { hits: picked, message: "新歌不太够，混入了几首最近推过、你还没听的。" };
+  return { hits: picked, message: null };
+}
+
+function weightedSample(pool: readonly (readonly [string, number])[], count: number, random: () => number): string[] {
+  const rest = [...pool];
+  const out: string[] = [];
+  while (out.length < count && rest.length > 0) {
+    const total = rest.reduce((sum, [, weight]) => sum + weight, 0);
+    let roll = random() * total;
+    let index = rest.length - 1;
+    for (let i = 0; i < rest.length; i++) {
+      roll -= rest[i]![1];
+      if (roll <= 0) { index = i; break; }
+    }
+    out.push(rest[index]![0]);
+    rest.splice(index, 1);
+  }
+  return out;
+}
+
+function sample<T>(values: readonly T[], count: number, random: () => number): T[] {
+  const rest = [...values];
+  const out: T[] = [];
+  while (out.length < count && rest.length > 0) out.push(rest.splice(Math.floor(random() * rest.length), 1)[0]!);
+  return out;
+}

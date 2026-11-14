@@ -106,6 +106,7 @@ const tide: TideBridge = {
   recommendPlaylists: (limit) => ipcRenderer.invoke(Ipc.recommendPlaylists, limit) as Promise<ApiFailure | { ok: true; playlists: PlaylistSummary[] }>,
   radar: () => ipcRenderer.invoke(Ipc.radar) as Promise<SearchResult | ApiFailure>,
   tideToday: (refresh) => ipcRenderer.invoke(Ipc.tideToday, refresh) as Promise<TideToday | ApiFailure>,
+  onTideToday: (listener) => listen<TideToday>(Ipc.tideTodayChanged, listener),
   playHits: (hits, index, source) => ipcRenderer.invoke(Ipc.playHits, hits, index, source) as Promise<PlaybackSnapshot>,
   onMedia: (listener) => listen<MediaCue>(Ipc.media, listener),
   reportProgress: (positionMs) => {

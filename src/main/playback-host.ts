@@ -1,9 +1,9 @@
-import { ipcMain, type BrowserWindow, type IpcMainEvent } from "electron";
+import { ipcMain, powerMonitor, type BrowserWindow, type IpcMainEvent } from "electron";
 import { AUDIO_LEVEL_LABEL, isAudioLevel } from "../core/audio-level";
 import { queueFromHits } from "../core/playback/hits";
 import { profileSeeds, randomProfileMatch } from "../core/explore-queue";
 import { PlaybackMachine } from "../core/playback/machine";
-import { countsAsSkip, type ListenKind } from "../core/tide-today";
+import { countsAsSkip, nextTideBoundary, type ListenKind } from "../core/tide-today";
 import { ListenLog } from "./listen-log";
 import { TodayStore } from "./today-store";
 import { loadTideToday } from "./tide-today";
@@ -463,32 +463,58 @@ export function attachPlayback(
     const snapshot = machine.replaceUpcoming(hits.filter(hit => hit.playable).map(asTrack));
     void extendExplore(); return snapshot;
   });
+  /** Builds a list, stores it unless a newer request won, and returns what is current. */
+  const buildToday = (): Promise<TideToday> => {
+    const request = ++todayRequest;
+    const job: Promise<TideToday> = (async () => {
+      const result = await loadTideToday(getPort(), listenLog?.read() ?? [], todayStore.recent());
+      if (request !== todayRequest) return todayStore.read() ?? result;
+      if (result.hits.length) todayStore.replace(result);
+      return result;
+    })();
+    todayPending = job;
+    void job.finally(() => { if (todayPending === job) todayPending = null; }).catch(() => undefined);
+    return job;
+  };
   ipcMain.handle(Ipc.tideToday, async (_event, refresh: unknown) => {
     try {
-      const previous = todayStore.read();
       if (refresh !== true) {
         if (todayPending) return await todayPending;
-        if (previous) return previous;
+        const current = todayStore.read();
+        if (current) return current;
       }
-      const request = ++todayRequest;
-      const job: Promise<TideToday> = (async () => {
-        const result = await loadTideToday(getPort(), listenLog?.read() ?? [], refresh === true, previous?.hits.map(hit => hit.id) ?? []);
-        if (request !== todayRequest) return todayPending ? await todayPending : todayStore.read() ?? result;
-        if (result.hits.length) todayStore.replace(result);
-        return result;
-      })();
-      todayPending = job;
-      try { return await job; } finally { if (todayPending === job) todayPending = null; }
+      return await buildToday();
     } catch {
       return { ok: false, error: "tide_today", message: "今日潮汐暂时没有整理出来" } satisfies ApiFailure;
     }
   });
+  // The list turns over at 06:00 local time. While the app is open, build the new one at the
+  // boundary (and after sleep, when the timer may have been missed) and push it to the window.
+  let rolloverTimer: ReturnType<typeof setTimeout> | null = null;
+  const rollover = async () => {
+    if (todayStore.read() || getPort() == null) return;
+    try {
+      const list = todayPending ? await todayPending : await buildToday();
+      const win = getWindow();
+      if (list.hits.length && win && !win.isDestroyed()) win.webContents.send(Ipc.tideTodayChanged, list);
+    } catch { /* The next request or boundary retries. */ }
+  };
+  const armRollover = () => {
+    if (rolloverTimer) clearTimeout(rolloverTimer);
+    const wait = Math.min(nextTideBoundary(new Date()).getTime() - Date.now() + 5_000, 6 * 3_600_000);
+    rolloverTimer = setTimeout(() => { void rollover(); armRollover(); }, Math.max(60_000, wait));
+  };
+  const onResume = () => { void rollover(); armRollover(); };
+  armRollover();
+  powerMonitor.on("resume", onResume);
 
   return {
     control,
     detach: () => {
       generation += 1;
       for (const unsubscribe of unsubscribers) unsubscribe();
+      if (rolloverTimer) clearTimeout(rolloverTimer);
+      powerMonitor.removeListener("resume", onResume);
       ipcMain.removeListener(Ipc.progress, onProgress);
       ipcMain.removeListener(Ipc.duration, onDuration);
       ipcMain.removeHandler(Ipc.playbackGet);

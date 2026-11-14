@@ -1261,6 +1261,14 @@ export function mountLibrary(root: HTMLElement): {
   };
   tideButton.addEventListener("click", () => void refreshToday(false));
   tideRefresh.addEventListener("click", () => void refreshToday(true));
+  // The main process rebuilds the list at 06:00 local time while the app is open.
+  const offTideToday = window.tide.onTideToday((list) => {
+    if (disposed) return;
+    todayRows = list.hits.slice(0, 20);
+    const first = todayRows[0];
+    home.setDiscover(todayRows.length, first ? `${first.title} · ${first.artist}` : (list.message ?? ""), first);
+    if (!tideRefresh.hidden) showCatalog(todayRows, "今日潮汐");
+  });
 
   const showSearchNote = (message: string, warn: boolean) => {
     searchNote.textContent = message;
@@ -1426,6 +1434,7 @@ export function mountLibrary(root: HTMLElement): {
       }
     },
     destroy() {
+      offTideToday();
       paletteMenu.destroy();
       window.removeEventListener("tide:artist-search",artistSearch);window.removeEventListener("tide:sources-changed",sourcesChanged);sourcesForm.destroy();about.destroy();disposed = true;
       clearTimeout(queueTimer);

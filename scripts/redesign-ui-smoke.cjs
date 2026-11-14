@@ -43,6 +43,7 @@ const server = http.createServer((req,res)=>{if(req.url==='/fixture.wav'){const 
     playHits:async(rows,index)=>{window.fixturePlayIndex=index;window.fixtureSetPlayback({queue:rows,index,status:'playing'});return snapshot;},
     saveTidePlaylist:async(id,patch)=>{const old=window.fixtureLists.find(p=>p.id===id),row={...old,...patch,id:id??'tide-list-test',songs:old?.songs??[],updatedAt:Date.now()};window.fixtureLists=old?window.fixtureLists.map(p=>p.id===id?row:p):[...window.fixtureLists,row];return {ok:true,playlist:row};},
 
+    onTideToday:()=>()=>undefined,
     tideToday:async refresh=>{if(refresh)window.fixtureTodayGeneration++;window.fixtureTodayRows=Array.from({length:20},(_,i)=>({...tracks[0],id:String(500+window.fixtureTodayGeneration*20+i),title:`潮汐 ${window.fixtureTodayGeneration}-${i+1}`}));return {ok:true,hits:window.fixtureTodayRows,message:null};},
     replaceUpcoming:async rows=>{window.fixtureReplaced++;const current=snapshot.queue[snapshot.index];snapshot.queue=[current,...rows.filter(h=>h.id!==current.id)];snapshot.index=0;listeners.onPlayback?.forEach(f=>f({...snapshot}));return {...snapshot};},
     windowAction:async action=>window.fixtureActions.push(action),
