@@ -33,6 +33,10 @@ public class PlaybackService extends Service {
   private boolean playWhenReady;
   private boolean inspirationLoading;
   private long pendingSeekPosition = -1;
+  /** elapsedRealtime of the last pause; 0 while playing. */
+  private long pausedAt;
+  private int retriedGeneration = -1;
+  private static final long STREAM_STALE_MS = 10 * 60 * 1000;
   private final Runnable checkpoint = new Runnable() {
     public void run() {
       if (!playing) return;
@@ -182,7 +186,7 @@ public class PlaybackService extends Service {
     // reclaimed. Rebuilding the last session here is what keeps the queue, the artwork and
     // the notification alive for someone who spent an hour in another app.
     if (intent == null) {
-      restorePaused();
+      restoreSession(null);
       return START_STICKY;
     }
     String action = intent.getAction();
@@ -203,7 +207,7 @@ public class PlaybackService extends Service {
       if (playing) pause();
       else resume();
     } else if ("restore".equals(action)) {
-      restorePaused();
+      restoreSession(intent.hasExtra("play") ? intent.getBooleanExtra("play", false) : Boolean.FALSE);
     } else if ("next".equals(action)) next(1);
     else if ("previous".equals(action)) next(-1);
     else if ("favorite".equals(action)) toggleFavorite();
@@ -230,8 +234,23 @@ public class PlaybackService extends Service {
     else c.startService(intent);
   }
 
-  private void restorePaused() {
-    if (player != null || loading) return;
+  /**
+   * The play button after the process was reclaimed: rebuild the saved queue and continue from
+   * the saved playhead instead of starting the track over.
+   */
+  public static void resumeSaved(Context c) {
+    Intent intent = new Intent(c, PlaybackService.class).setAction("restore").putExtra("play", true);
+    if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(intent);
+    else c.startService(intent);
+  }
+
+  /** @param play null keeps whatever the user had before the kill. */
+  private void restoreSession(Boolean play) {
+    if (loading) return;
+    if (player != null) {
+      if (Boolean.TRUE.equals(play) && !playing) resume();
+      return;
+    }
     if (current() == null) {
       queue.clear();
       queue.addAll(Song.read(this, "queue"));
@@ -246,7 +265,17 @@ public class PlaybackService extends Service {
     long savedPosition = Math.max(0, prefs.getLong("resumePosition", 0));
     // A kill during playback should come back playing, exactly like the system media
     // notification promises; a kill while paused must stay paused.
-    play(index, savedPosition, prefs.getBoolean("wasPlaying", false), true);
+    play(index, savedPosition, play != null ? play : prefs.getBoolean("wasPlaying", false), true);
+  }
+
+  /** Where playback should continue from when the player has to be rebuilt. */
+  private long lastKnownPosition() {
+    if (pendingSeekPosition >= 0) return pendingSeekPosition;
+    if (prepared && player != null) {
+      long at = position();
+      if (at > 0) return at;
+    }
+    return Math.max(0, getSharedPreferences("tide", 0).getLong("resumePosition", 0));
   }
 
   /** True when a previous session is on disk, even if the process was reclaimed. */
@@ -347,7 +376,20 @@ public class PlaybackService extends Service {
                         });
                     player.setOnErrorListener(
                         (p, w, e) -> {
-                          if (token == generation) fail("无法解码此音频 (" + w + "/" + e + ")");
+                          if (token != generation) return true;
+                          // A stream that dies mid-song is usually an expired URL or a dropped
+                          // connection: fetch a fresh URL once and continue from the same spot.
+                          if (prepared && song.uri.isEmpty() && retriedGeneration != token) {
+                            long resumeAt = lastKnownPosition();
+                            boolean wasPlaying = playing || playWhenReady;
+                            handler.post(() -> {
+                              if (token != generation) return;
+                              play(index, resumeAt, wasPlaying, true);
+                              retriedGeneration = generation;
+                            });
+                            return true;
+                          }
+                          fail("无法解码此音频 (" + w + "/" + e + ")");
                           return true;
                         });
                     if (song.uri.isEmpty()) {
@@ -420,7 +462,15 @@ public class PlaybackService extends Service {
     playWhenReady = true;
     if (loading) return;
     if (player == null || !prepared) {
-      if (current() != null) play(index);
+      // Released after an error or a long pause: rebuild at the same spot, not from 0:00.
+      if (current() != null) play(index, lastKnownPosition(), true, true);
+      return;
+    }
+    Song song = current();
+    if (song != null && song.uri.isEmpty() && pausedAt > 0
+        && SystemClock.elapsedRealtime() - pausedAt > STREAM_STALE_MS) {
+      // Online stream URLs expire; the buffered connection is gone after a long pause.
+      play(index, lastKnownPosition(), true, true);
       return;
     }
     promote();
@@ -435,6 +485,7 @@ public class PlaybackService extends Service {
       promote();
       player.start();
       playing = true;
+      pausedAt = 0;
       error = "";
       handler.removeCallbacks(checkpoint);
       handler.postDelayed(checkpoint, 5000);
@@ -453,6 +504,7 @@ public class PlaybackService extends Service {
       } catch (Exception ignored) {
       }
     playing = false;
+    pausedAt = SystemClock.elapsedRealtime();
     persistPosition();
     snapshot();
     changed();

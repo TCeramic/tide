@@ -94,7 +94,7 @@ export interface LoginRefresh {
   expired: boolean;
 }
 
-/** Calls into the pinned NeteaseCloudMusicApi package. No HTTP surface of its own. */
+/** Calls into the pinned api-enhanced fork of NeteaseCloudMusicApi. No HTTP surface of its own. */
 export interface NeteaseClient {
   createCloudPlaylist?(name:string,cookie:string):Promise<string>;
   syncCloudPlaylist?(input:{id:string;name:string;description:string;cover?:string;songIds:string[]},cookie:string):Promise<void>;
@@ -731,5 +731,5 @@ function loadNeteaseModule(): NcmModule {
   const entry = process.argv[1];
   if (!entry) throw new Error("netease module path missing");
   const require = createRequire(path.join(path.dirname(entry), "..", "..", "package.json"));
-  return require("NeteaseCloudMusicApi") as NcmModule;
+  return require("@neteasecloudmusicapienhanced/api") as NcmModule;
 }

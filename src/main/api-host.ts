@@ -21,12 +21,14 @@ export function startApiProcess(
   serverPath: string,
   port: number,
   extraEnv: Record<string, string> = {},
+  onExit?: (code: number | null) => void,
 ): ApiProcess {
   const child = spawn(process.execPath, [serverPath], {
     env: {
       ...process.env,
       ...extraEnv,
       ELECTRON_RUN_AS_NODE: "1",
+      DOTENV_CONFIG_QUIET: "true",
       TIDE_API_PORT: String(port),
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -34,6 +36,7 @@ export function startApiProcess(
   });
 
   let settled = false;
+  let stopped = false;
   let readyTimer: ReturnType<typeof setTimeout> | undefined;
   let rejectReady: (error: Error) => void = () => undefined;
 
@@ -86,12 +89,14 @@ export function startApiProcess(
     child.on("error", (error) => finish(error));
     child.on("exit", (code) => {
       if (!settled) finish(new Error(`API child exited before ready (${code ?? "null"})`));
+      else if (!stopped) onExit?.(code);
     });
   });
 
   return {
     ready,
     stop: () => {
+      stopped = true;
       clearTimeout(readyTimer);
       if (!settled) {
         settled = true;

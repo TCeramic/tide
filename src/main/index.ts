@@ -184,10 +184,64 @@ async function publishHealth(): Promise<void> {
   win.webContents.send(Ipc.health, status);
 }
 
+/** Restarts after a crash: quick at first, backing off when the child keeps dying. */
+const API_RESTART_DELAYS_MS = [300, 1000, 3000, 8000, 15000];
+let apiRestarts = 0;
+let apiRestartTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function launchApi(): Promise<void> {
+  const requestedPort = Number(process.env.TIDE_API_PORT ?? DEFAULT_API_PORT);
+  const port = apiPort ?? (Number.isInteger(requestedPort) ? requestedPort : DEFAULT_API_PORT);
+  const child = startApiProcess(
+    serverBundlePath(),
+    port,
+    {
+      TIDE_COOKIE_FILE: path.join(app.getPath("userData"), "netease.cookie"),
+      TIDE_LIBRARY_FILE: path.join(app.getPath("userData"), "local-library.json"),
+    },
+    (code) => {
+      if (quitting || apiProcess !== child) return;
+      console.error(`[tide] API exited (${code ?? "null"}), restarting`);
+      apiProcess = null;
+      scheduleApiRestart();
+    },
+  );
+  apiProcess = child;
+  try {
+    const bound = await child.ready;
+    if (quitting || apiProcess !== child) return;
+    apiPort = bound;
+    console.log(`[tide] API ready on 127.0.0.1:${bound}`);
+    // A child that stays up for a minute has recovered; later crashes start the backoff over.
+    setTimeout(() => {
+      if (apiProcess === child) apiRestarts = 0;
+    }, 60_000).unref();
+  } catch (error) {
+    if (quitting || apiProcess !== child) return;
+    console.error("[tide] API failed to start", error);
+    apiProcess = null;
+    scheduleApiRestart();
+  }
+}
+
+function scheduleApiRestart(): void {
+  if (quitting || apiRestartTimer) return;
+  const delay = API_RESTART_DELAYS_MS[Math.min(apiRestarts, API_RESTART_DELAYS_MS.length - 1)];
+  apiRestarts += 1;
+  apiRestartTimer = setTimeout(() => {
+    apiRestartTimer = null;
+    if (!quitting && !apiProcess) void launchApi();
+  }, delay);
+}
+
 function stopApi(): void {
   if (healthTimer) {
     clearInterval(healthTimer);
     healthTimer = null;
+  }
+  if (apiRestartTimer) {
+    clearTimeout(apiRestartTimer);
+    apiRestartTimer = null;
   }
   const running = apiProcess;
   apiProcess = null;
@@ -541,25 +595,7 @@ app.whenReady().then(async () => {
 
   mainWindow = createWindow();
 
-  const requestedPort = Number(process.env.TIDE_API_PORT ?? DEFAULT_API_PORT);
-  const cookieFile = path.join(app.getPath("userData"), "netease.cookie");
-  apiProcess = startApiProcess(
-    serverBundlePath(),
-    Number.isInteger(requestedPort) ? requestedPort : DEFAULT_API_PORT,
-    {
-      TIDE_COOKIE_FILE: cookieFile,
-      TIDE_LIBRARY_FILE: path.join(app.getPath("userData"), "local-library.json"),
-    },
-  );
-  try {
-    const bound = await apiProcess.ready;
-    if (quitting) return;
-    apiPort = bound;
-    console.log(`[tide] API ready on 127.0.0.1:${bound}`);
-  } catch (error) {
-    if (quitting) return;
-    console.error("[tide] API failed to start", error);
-  }
+  await launchApi();
 
   if (quitting) return;
   await publishHealth();

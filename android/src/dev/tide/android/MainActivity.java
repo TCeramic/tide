@@ -581,8 +581,8 @@ public class MainActivity extends Activity {
   private void toggle() {
     PlaybackService p = service();
     if (p == null) {
-      ArrayList<Song> saved=Song.read(this,"queue");
-      if(!saved.isEmpty())start(saved,Math.max(0,Math.min(saved.size()-1,prefs.getInt("queueIndex",0))));
+      // The service was reclaimed while we were away: continue from the saved playhead.
+      if(PlaybackService.hasSavedSession(this))PlaybackService.resumeSaved(this);
       else if (!library.isEmpty()) start(library, 0);
       else toast("请先选择音乐");
     } else if (p.playing) p.pause();

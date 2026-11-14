@@ -64,9 +64,9 @@ describe("netease adapters", () => {
     });
   });
 
-  it("loads the pinned NeteaseCloudMusicApi exports", () => {
+  it("loads the pinned api-enhanced exports", () => {
     const require = createRequire(`${process.cwd()}/package.json`);
-    const ncm = require("NeteaseCloudMusicApi") as Record<string, unknown>;
+    const ncm = require("@neteasecloudmusicapienhanced/api") as Record<string, unknown>;
     assert.equal(typeof ncm.login_qr_key, "function");
     assert.equal(typeof ncm.login_qr_create, "function");
     assert.equal(typeof ncm.login_qr_check, "function");

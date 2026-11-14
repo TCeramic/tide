@@ -664,5 +664,16 @@ function listenFromEnv(): void {
 
 const entry = process.argv[1] ? path.basename(process.argv[1]) : "";
 if (entry === "server.js" || entry === "server.ts") {
+  // A rejected upstream request must not take every route down with it; Node exits on an
+  // unhandled rejection by default. Truly broken state still exits so the host restarts us.
+  process.on("unhandledRejection", (reason) => {
+    process.stderr.write(`tide-api unhandled rejection ${reason instanceof Error ? reason.message : String(reason)}
+`);
+  });
+  process.on("uncaughtException", (error) => {
+    process.stderr.write(`tide-api uncaught ${error.message}
+`);
+    process.exit(70);
+  });
   listenFromEnv();
 }
