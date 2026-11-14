@@ -74,7 +74,7 @@ function setup(createKernel?: (index: number) => Promise<LumiKernelHandle>) {
   Object.assign(eventTarget, { TideLumiStageEngine: engine, innerWidth: 640, innerHeight: 360, devicePixelRatio: 1 });
   Object.assign(globalThis, {
     window: eventTarget,
-    document: { createElement: () => new FakeElement(), head: new FakeElement() },
+    document: { createElement: () => new FakeElement(), head: new FakeElement(), documentElement: { dataset: {} } },
     ResizeObserver: class { observe() {} disconnect() {} },
   });
   return { counters, host: new FakeElement() as unknown as HTMLElement };

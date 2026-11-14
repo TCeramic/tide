@@ -289,6 +289,24 @@ html[data-view="playing"] #app .topbar { max-height:none; }
 @keyframes search-reveal { from { opacity:0; transform:translateY(-3px); } to { opacity:1; transform:translateY(0); } }
 @media(prefers-reduced-motion:reduce) { #app .search-active .search-tabs { animation:none; } }
 
+/* Source picker inside the search row, plus the 音源 settings panel. */
+#app .search-tabs .source-select {
+  margin-left:auto; flex:none; height:26px; max-width:140px; padding:0 8px;
+  border:1px solid var(--line); border-radius:13px; font-size:12px; color:inherit;
+  background:color-mix(in srgb,var(--bg-2) 46%,transparent);
+}
+.source-form { display:flex; flex-direction:column; gap:8px; }
+.source-list { display:flex; flex-direction:column; gap:8px; margin:0; padding:0; list-style:none; }
+.source-row { display:flex; flex-direction:column; gap:6px; padding:8px 10px; border:1px solid var(--line); border-radius:12px; }
+.source-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.source-head strong { font-size:13px; font-weight:600; }
+.source-badge { padding:1px 6px; border-radius:8px; font-size:11px; color:var(--tide-accent); background:color-mix(in srgb,var(--tide-accent) 18%,transparent); }
+.source-state { margin-left:auto; font-size:11px; color:var(--tide-muted); }
+.source-json { width:100%; min-height:64px; resize:vertical; font-family:ui-monospace,Consolas,monospace; font-size:12px; }
+.source-cookie { display:flex; flex-direction:column; gap:6px; }
+.source-qr { display:flex; flex-direction:column; align-items:center; gap:6px; padding:8px; }
+.source-qr img { width:180px; height:180px; border-radius:12px; background:#fff; }
+
 /* The viewport is a canvas, never a focus-scroll container. Menus scroll inside themselves. */
 #app { overflow:clip; }
 

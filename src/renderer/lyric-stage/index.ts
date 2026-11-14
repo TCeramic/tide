@@ -52,7 +52,7 @@ export type LyricStageErrorHandler = (error: unknown) => void;
 
 const PACK_IDS = ["sonnet", "tempera", "lumiere", "hanabi"] as const;
 const isLumiPack = (pack: LyricStagePack): pack is typeof PACK_IDS[number] => (PACK_IDS as readonly string[]).includes(pack);
-const FRAME_INTERVAL_MS: Record<PerformanceTier, number> = { smooth: 1000 / 30, balanced: 1000 / 45, vivid: 1000 / 60 };
+const FRAME_INTERVAL_MS: Record<PerformanceTier, number> = { smooth: 1000 / 30, balanced: 1000 / 60, vivid: 1000 / 120 };
 const QUALITY: Record<PerformanceTier, number> = { smooth: 0.72, balanced: 0.9, vivid: 1 };
 // Phones report 2.5-3.5 DPR; capping at 2 keeps text crisp on a 1080p panel without
 // paying for a 3x backing store. Desktop keeps the original 1.5 cap.
@@ -245,6 +245,28 @@ class LyricStageView implements LyricStageHandle {
       this.resizeKernel();
     }
     if (!this.visible) return;
+    // The mobile stage pushes a new position every animation frame. When only the
+    // clock moved, skipping reconcile (signature building + async look/engine
+    // checks) keeps the 120Hz path cheap enough to actually hit the frame budget.
+    const timeOnly = state.positionMs !== previous.positionMs &&
+      state.trackId === previous.trackId &&
+      state.pack === previous.pack &&
+      state.playing === previous.playing &&
+      state.performance === previous.performance &&
+      state.lyricsScale === previous.lyricsScale &&
+      state.durationMs === previous.durationMs &&
+      state.theme === previous.theme &&
+      state.metadata === previous.metadata &&
+      state.coverBlob === previous.coverBlob &&
+      state.coverColors === previous.coverColors &&
+      state.yrc === previous.yrc &&
+      state.original === previous.original &&
+      state.translation === previous.translation &&
+      state.romanization === previous.romanization;
+    if (timeOnly && this.kernel) {
+      this.renderIfDue();
+      return;
+    }
     void this.reconcile(state);
   }
 

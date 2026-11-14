@@ -1,4 +1,5 @@
 import { mountAbout } from "./about";
+import { mountSourcesForm } from "./sources-form";
 import { editTidePlaylist } from "./playlist-editor";
 import { AUDIO_LEVELS, AUDIO_LEVEL_LABEL, type AudioLevel } from "../../core/audio-level";
 import { MEDIA_ACTION_LABEL, MEDIA_CUSTOM_ACTIONS, type MediaShortcutMap } from "../../core/media-keys";
@@ -82,7 +83,47 @@ export function mountLibrary(root: HTMLElement): {
   const tabArtist = button("歌手");
   const tabAlbum = button("专辑");
   const tabLyric = button("歌词");
-  tabs.append(tabSong, tabArtist, tabAlbum, tabLyric);
+  const SOURCE_KEY = "tide.search.source";
+  const sourceSelect = document.createElement("select");
+  sourceSelect.className = "source-select";
+  sourceSelect.setAttribute("aria-label", "音源");
+  const sourceNames = new Map<string, string>([["netease", "网易云"]]);
+  const sourceName = (id: string) => sourceNames.get(id) ?? id;
+  const readSource = (): string => {
+    try { return localStorage.getItem(SOURCE_KEY) ?? "netease"; } catch { return "netease"; }
+  };
+  const writeSource = (id: string) => {
+    try { localStorage.setItem(SOURCE_KEY, id); } catch { /* 存储不可用时只在本次会话生效 */ }
+  };
+  const paintSources = (rows: readonly { id: string; name: string; requiresLogin: boolean; loggedIn: boolean }[]) => {
+    sourceNames.clear();
+    sourceNames.set("netease", "网易云");
+    for (const row of rows) {
+      if (row.id === "netease") continue;
+      sourceNames.set(row.id, row.requiresLogin && !row.loggedIn ? `${row.name}（需登录）` : row.name);
+    }
+    const wanted = sourceSelect.value || readSource();
+    const options = [...sourceNames].map(([value, label]) => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      return option;
+    });
+    sourceSelect.replaceChildren(...options);
+    sourceSelect.value = sourceNames.has(wanted) ? wanted : "netease";
+  };
+  paintSources([]);
+  const refreshSources = () => {
+    void window.tide.sources().then(reply => { if (!disposed && reply.ok) paintSources(reply.sources); }).catch(() => {});
+  };
+  const sourcesChanged = () => refreshSources();
+  window.addEventListener("tide:sources-changed", sourcesChanged);
+  sourceSelect.addEventListener("change", () => {
+    writeSource(sourceSelect.value);
+    syncSourceTabs();
+    if (!searchPage.hidden && searchInput.value.trim()) searchForm.requestSubmit();
+  });
+  tabs.append(tabSong, tabArtist, tabAlbum, tabLyric, sourceSelect);
   searchForm.append(searchControl.element, searchButton, tabs);
   const expandSearch = (open: boolean) => {
     tabs.hidden = !open;
@@ -290,6 +331,7 @@ export function mountLibrary(root: HTMLElement): {
   const presets = mountPresetForm();
   const paletteMenu = mountPaletteMenu();
   const about=mountAbout();
+  const sourcesForm=mountSourcesForm();
   const miniOpen=button("打开小窗播放器");miniOpen.onclick=()=>void window.tide.setMiniPlayer({open:true});
   const navigation=document.createElement("nav");navigation.className="settings-tabs";navigation.setAttribute("aria-label","设置分类");
   const appearance=document.createElement("section");appearance.append(presets.element,paletteMenu.button);
@@ -303,7 +345,7 @@ export function mountLibrary(root: HTMLElement): {
   const shortcuts=document.createElement("section");keyPanel.open=true;shortcuts.append(keyPanel);
   const desktop=document.createElement("section");if(deskForm.element instanceof HTMLDetailsElement)deskForm.element.open=true;desktop.append(deskForm.element);
   about.element.append(riskNotice());
-  const categories=[["外观",appearance],["播放",playback],["快捷键",shortcuts],["桌面歌词",desktop],["关于",about.element]] as const;
+  const categories=[["外观",appearance],["播放",playback],["音源",sourcesForm.element],["快捷键",shortcuts],["桌面歌词",desktop],["关于",about.element]] as const;
   for(const [index,[label,panel]]of categories.entries()){panel.classList.add("settings-category");panel.hidden=index!==0;const tab=button(label);tab.setAttribute("role","tab");tab.setAttribute("aria-selected",String(index===0));tab.onclick=()=>{for(const other of Array.from(navigation.children))other.setAttribute("aria-selected",String(other===tab));for(const [,other]of categories)other.hidden=other!==panel;};navigation.append(tab);}
   navigation.setAttribute("role","tablist");settingsPanel.append(settingsSummary,navigation,...categories.map(([,panel])=>panel));
 
@@ -1234,6 +1276,16 @@ export function mountLibrary(root: HTMLElement): {
     }
   };
   markTab();
+  const syncSourceTabs = () => {
+    const songsOnly = sourceSelect.value !== "netease";
+    for (const [element, type] of tabButtons) {
+      const off = songsOnly && type !== 1;
+      element.disabled = off;
+      if (off) element.setAttribute("aria-disabled", "true"); else element.removeAttribute("aria-disabled");
+    }
+    if (songsOnly && searchType !== 1) { searchType = 1; markTab(); }
+  };
+  syncSourceTabs();
   const artistSearch=(event:Event)=>{const name=(event as CustomEvent<string>).detail;if(typeof name!=="string"||!name.trim())return;searchInput.value=name.trim();searchType=100;markTab();showHome();searchForm.requestSubmit();};window.addEventListener("tide:artist-search",artistSearch);
   for (const [element, type] of tabButtons) {
     element.addEventListener("click", () => {
@@ -1254,10 +1306,10 @@ export function mountLibrary(root: HTMLElement): {
     void window.tide.pause();
   });
 
-  let searchSession:{keywords:string;type:number;offset:number;rows:SearchResult;more:boolean;busy:boolean;error:string}|null=null;
+  let searchSession:{keywords:string;type:number;source:string;offset:number;rows:SearchResult;more:boolean;busy:boolean;error:string}|null=null;
   const showSearchPage=()=>{currentTideId=null;sheet.hidden=true;home.element.hidden=true;proofHost.hidden=true;footprintPage.hidden=true;proof.stop();searchPage.hidden=false;searchPage.insertBefore(searchNote,searchMore);searchPage.insertBefore(hits,searchMore);showHome();setShellPage("search");markPage("search");};
   const paintSearch=()=>{const state=searchSession;if(!state)return;const rows=state.rows;
-    searchTitle.textContent=`“${state.keywords}”的搜索结果`;
+    searchTitle.textContent=`“${state.keywords}”的搜索结果${state.source==="netease"?"":" · "+sourceName(state.source)}`;
     if(rows.kind==="artists")renderNamed(rows.artists,"没有找到歌手",row=>void showDetail(row.name,()=>window.tide.artistSongs(row.id),row.cover));
     else if(rows.kind==="albums")renderNamed(rows.albums.map(row=>({...row,name:`${row.name} · ${row.artist}`})),"没有找到专辑",row=>void showDetail(row.name,()=>window.tide.albumTracks(row.id),row.cover));
     else {renderHits(rows.hits, undefined, true);showSearchNote(rows.hits.length?"":"没有找到歌曲",false);}
@@ -1267,7 +1319,7 @@ export function mountLibrary(root: HTMLElement): {
   };
   const loadSearch=async(state:NonNullable<typeof searchSession>,append:boolean)=>{
     if(state.busy)return;state.busy=true;state.error="";searchMore.disabled=true;searchMore.textContent="正在加载…";
-    try{const result=await window.tide.search(state.keywords,state.type,append?state.offset:0);if(disposed||searchSession!==state)return;
+    try{const result=await window.tide.search(state.keywords,state.type,append?state.offset:0,state.source);if(disposed||searchSession!==state)return;
       if(!result.ok){state.error=result.message;return;}
       const kind=result.kind,received=kind==="artists"?result.artists??[]:kind==="albums"?result.albums??[]:result.hits??[];
       const prior=append?(kind==="artists"?state.rows.artists:kind==="albums"?state.rows.albums:state.rows.hits):[];
@@ -1279,7 +1331,7 @@ export function mountLibrary(root: HTMLElement): {
   };
   searchMore.addEventListener("click",()=>{if(searchSession)void loadSearch(searchSession,true);});
   searchForm.addEventListener("submit",event=>{event.preventDefault();if(!apiReady)return;const keywords=searchInput.value.trim();if(!keywords)return;
-    searchSession={keywords,type:searchType,offset:0,more:true,busy:false,error:"",rows:{ok:true,kind:"songs",hits:[],artists:[],albums:[]}};
+    searchSession={keywords,type:searchType,source:sourceSelect.value,offset:0,more:true,busy:false,error:"",rows:{ok:true,kind:"songs",hits:[],artists:[],albums:[]}};
     showSearchPage();hits.replaceChildren();searchTitle.textContent=`“${keywords}”的搜索结果`;searchEnd.textContent="";showSearchNote("正在搜索…",false);void loadSearch(searchSession,false);
   });
 
@@ -1358,6 +1410,7 @@ export function mountLibrary(root: HTMLElement): {
         note.classList.add("warn");
         return;
       }
+      refreshSources();
       if (!sawReady) {
         sawReady = true;
         void refreshSession();void refreshTideLists();
@@ -1374,7 +1427,7 @@ export function mountLibrary(root: HTMLElement): {
     },
     destroy() {
       paletteMenu.destroy();
-      window.removeEventListener("tide:artist-search",artistSearch);about.destroy();disposed = true;
+      window.removeEventListener("tide:artist-search",artistSearch);window.removeEventListener("tide:sources-changed",sourcesChanged);sourcesForm.destroy();about.destroy();disposed = true;
       clearTimeout(queueTimer);
       stopPoll();
       stopLiked();

@@ -10,8 +10,36 @@ import { parseLrc, parseYrc } from "../core/lyrics";
 import { isLocalId } from "../core/local-library";
 import { LocalLibrary } from "./local-library";
 import { asFailure, SessionError, SessionService } from "./session";
-import { API_READY_PREFIX, DEFAULT_API_PORT, TIDE_VERSION } from "../shared/contract";
+import { API_READY_PREFIX, DEFAULT_API_PORT, TIDE_VERSION, type SearchHit } from "../shared/contract";
 import { createCommunityLyrics } from "./community-lyrics";
+import { SourceRegistry, SourceStore } from "./sources/index";
+import { parseTrackId, type SourceTrack } from "./sources/types";
+
+const BROWSER_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
+
+/** Third-party CDNs often check the referer; the relay sends the one their web player uses. */
+const RELAY_REFERER: Record<string, string | undefined> = {
+  tx: "https://y.qq.com/",
+  kw: "https://www.kuwo.cn/",
+  kg: "https://www.kugou.com/",
+};
+
+interface RelayedStream {
+  url: string;
+  referer?: string;
+}
+
+/** Shown in the settings panel as a starting point for a custom source. */
+const SAMPLE_MANIFEST = {
+  id: "my-meting",
+  name: "我的 Meting 音源",
+  version: 1,
+  apiVersion: 1,
+  transport: "meting",
+  endpoint: "https://api.example.com/meting/api",
+  server: "netease",
+};
 
 export interface TideApiOptions {
   /** `undefined` reads TIDE_COOKIE_FILE. `null` keeps the cookie in memory. */
@@ -70,10 +98,11 @@ export function createTideApiServer(options: TideApiOptions = {}): http.Server {
   }
   const library = new LocalLibrary(process.env.TIDE_LIBRARY_FILE ?? "");
   // Only URLs resolved by the music service can enter this bounded relay.
-  const streams = new Map<string,string>();
+  const streams = new Map<string, RelayedStream>();
+  const sources = new SourceRegistry(new SourceStore(process.env.TIDE_SOURCES_FILE ?? null));
 
   return http.createServer((req, res) => {
-    void route(req, res, session, library, streams).catch((error: unknown) => {
+    void route(req, res, session, library, streams, sources).catch((error: unknown) => {
       if (res.headersSent) return;
       if (error instanceof SessionError) {
         writeJson(res, error.status, asFailure(error));
@@ -93,17 +122,22 @@ async function route(
   res: http.ServerResponse,
   session: SessionService,
   library: LocalLibrary,
-  streams: Map<string,string>,
+  streams: Map<string, RelayedStream>,
+  sources: SourceRegistry,
 ): Promise<void> {
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
   const pathname = url.pathname;
   if(pathname==='/local/audio'||pathname.startsWith('/media/'))res.setHeader('Access-Control-Allow-Origin','*');
   if(req.method==='GET'&&pathname.startsWith('/media/')){
-    const source=streams.get(pathname.slice(7));
-    if(!source){writeJson(res,404,{ok:false,error:'missing'});return;}
+    const entry=streams.get(pathname.slice(7));
+    if(!entry){writeJson(res,404,{ok:false,error:'missing'});return;}
     const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),30000);
     const cancel=()=>abort.abort();res.on('close',cancel);
-    try{const upstream=await fetch(source,{headers:req.headers.range?{Range:req.headers.range}:{},signal:abort.signal});
+    try{
+      const upstreamHeaders: Record<string,string> = { "User-Agent": BROWSER_UA };
+      if (req.headers.range) upstreamHeaders.Range = req.headers.range;
+      if (entry.referer) upstreamHeaders.Referer = entry.referer;
+      const upstream=await fetch(entry.url,{headers:upstreamHeaders,signal:abort.signal});
       clearTimeout(timeout);
       if(!upstream.ok||!upstream.body){writeJson(res,502,{ok:false,error:'upstream'});return;}
       res.statusCode=upstream.status;
@@ -144,6 +178,10 @@ async function route(
     writeJson(res, 200, await session.checkQr(url.searchParams.get("key") ?? ""));
     return;
   }
+  if (pathname === "/sources" || pathname.startsWith("/sources/")) {
+    await handleSources(req, res, url, sources, session);
+    return;
+  }
   if (req.method === "GET" && pathname === "/local/tracks") {
     writeJson(res, 200, { ok: true, hits: library.list() });
     return;
@@ -164,6 +202,37 @@ async function route(
     const keywords = url.searchParams.get("keywords") ?? "";
     const rawOffset=Number(url.searchParams.get("offset")??0);
     const offset=Number.isFinite(rawOffset)?Math.max(0,Math.trunc(rawOffset)):0;
+    const wanted = url.searchParams.get("source") ?? "netease";
+    if (wanted !== "netease") {
+      const provider = sources.get(wanted);
+      if (!provider) {
+        writeJson(res, 404, { ok: false, error: "unknown_source", message: "没有这个音源" });
+        return;
+      }
+      const empty = { ok: true, kind: "songs", source: wanted, hits: [], artists: [], albums: [], offset, nextOffset: offset, hasMore: false, cloud: true };
+      if (type !== 1 || keywords.trim().length === 0) {
+        writeJson(res, 200, empty);
+        return;
+      }
+      try {
+        const page = await provider.search(keywords, offset, 30);
+        writeJson(res, 200, {
+          ok: true,
+          kind: "songs",
+          source: wanted,
+          hits: page.tracks.map(toSearchHit),
+          artists: [],
+          albums: [],
+          offset,
+          nextOffset: page.nextOffset,
+          hasMore: page.hasMore,
+          cloud: true,
+        });
+      } catch (error) {
+        writeJson(res, 200, { ...empty, cloud: false, message: error instanceof Error ? error.message : "音源请求失败" });
+      }
+      return;
+    }
     const local = type === 1 && offset===0 ? library.search(keywords) : [];
     try {
       const page = await session.searchCatalog(keywords, type,offset);
@@ -202,6 +271,26 @@ async function route(
   }
   if (req.method === "GET" && pathname === "/lyric") {
     const trackId = url.searchParams.get("id") ?? "";
+    const parsed = parseTrackId(trackId);
+    if (parsed.source !== "netease") {
+      const provider = sources.get(parsed.source);
+      if (!provider) {
+        writeJson(res, 404, { ok: false, error: "unknown_source", message: "没有这个音源" });
+        return;
+      }
+      const result = await provider.lyric(parsed.nativeId);
+      writeJson(res, 200, {
+        ok: true,
+        trackId,
+        source: parsed.source,
+        credits: [],
+        lines: parseLrc(result.lrc),
+        translation: result.translation ? parseLrc(result.translation) : [],
+        romaji: [],
+        yrc: [],
+      });
+      return;
+    }
     const bundle = await session.lyric(trackId);
     const ytlrc = parseYrc(bundle.ytlrc);
     writeJson(res, 200, {
@@ -274,9 +363,40 @@ async function route(
       } : { ok: false, error: "missing", message: "本地曲目不在库里" });
       return;
     }
-    const media = await session.mediaUrl(songId, url.searchParams.get("level"));
+    const requestedLevel = url.searchParams.get("level");
+    const parsed = parseTrackId(songId);
+    if (parsed.source !== "netease") {
+      const provider = sources.get(parsed.source);
+      if (!provider) {
+        writeJson(res, 404, { ok: false, error: "unknown_source", message: "没有这个音源" });
+        return;
+      }
+      const media = await provider.media(parsed.nativeId, requestedLevel ?? "exhigh");
+      let thirdUrl = media.url;
+      if (thirdUrl) {
+        const token = randomUUID();
+        streams.set(token, { url: thirdUrl, referer: RELAY_REFERER[parsed.source] });
+        while (streams.size > 128) streams.delete(streams.keys().next().value!);
+        thirdUrl = `http://127.0.0.1:${req.socket.localPort}/media/${token}`;
+      }
+      writeJson(res, 200, {
+        ok: true,
+        url: thirdUrl,
+        signedOut: media.signedOut,
+        level: media.level,
+        requested: requestedLevel ?? "exhigh",
+        source: parsed.source,
+        message: media.signedOut
+          ? `${provider.name}需要登录后才能播放，去设置里的音源页登录。`
+          : thirdUrl
+            ? undefined
+            : `${provider.name}没有返回播放地址，这首可能没有版权，换一首或换个音源试试。`,
+      });
+      return;
+    }
+    const media = await session.mediaUrl(songId, requestedLevel);
     let mediaUrl=media.url;
-    if(mediaUrl){const token=randomUUID();streams.set(token,mediaUrl);while(streams.size>128)streams.delete(streams.keys().next().value!);mediaUrl=`http://127.0.0.1:${req.socket.localPort}/media/${token}`;}
+    if(mediaUrl){const token=randomUUID();streams.set(token,{url:mediaUrl});while(streams.size>128)streams.delete(streams.keys().next().value!);mediaUrl=`http://127.0.0.1:${req.socket.localPort}/media/${token}`;}
     writeJson(res, 200, {
       ok: true,
       url: mediaUrl,
@@ -390,6 +510,127 @@ function streamFile(req: http.IncomingMessage, res: http.ServerResponse, filePat
     "Cache-Control": "no-store",
   });
   fs.createReadStream(filePath).pipe(res);
+}
+
+function toSearchHit(track: SourceTrack): SearchHit {
+  return {
+    id: track.id,
+    title: track.title,
+    artist: track.artist,
+    durationMs: track.durationMs,
+    playable: track.playable,
+    albumTitle: track.album,
+    cover: track.cover,
+  };
+}
+
+interface Scannable {
+  scanStart?: () => Promise<{ key: string; image: string }>;
+  scanCheck?: (key: string) => Promise<{ state: string; status?: unknown }>;
+  currentCookie?: () => string;
+}
+
+/** /sources*: the picker, cookie import, QQ scan login and custom manifests. */
+async function handleSources(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  url: URL,
+  sources: SourceRegistry,
+  session: SessionService,
+): Promise<void> {
+  const pathname = url.pathname;
+
+  if (req.method === "GET" && pathname === "/sources") {
+    const snapshot = await session.snapshot();
+    writeJson(res, 200, { ok: true, sources: sources.list(snapshot.state === "logged_in") });
+    return;
+  }
+  if (req.method === "GET" && pathname === "/sources/template") {
+    writeJson(res, 200, { ok: true, manifest: SAMPLE_MANIFEST });
+    return;
+  }
+  if (req.method === "GET" && pathname === "/sources/custom") {
+    writeJson(res, 200, { ok: true, manifests: sources.customManifests() });
+    return;
+  }
+  if (req.method === "POST" && pathname === "/sources/custom") {
+    const body = await readJson(req);
+    const candidate = body && typeof body === "object" && "manifest" in body
+      ? (body as { manifest?: unknown }).manifest
+      : body;
+    try {
+      const saved = sources.addCustom(candidate);
+      writeJson(res, 200, { ok: true, manifest: saved });
+    } catch (error) {
+      writeJson(res, 400, { ok: false, error: "invalid_manifest", message: error instanceof Error ? error.message : "清单格式不正确" });
+    }
+    return;
+  }
+  if (req.method === "POST" && pathname === "/sources/custom/delete") {
+    const body = await readJson(req);
+    const id = body && typeof body === "object" ? (body as { id?: unknown }).id : undefined;
+    if (typeof id !== "string" || !sources.removeCustom(id)) {
+      writeJson(res, 404, { ok: false, error: "missing", message: "没有这个自定义音源" });
+      return;
+    }
+    writeJson(res, 200, { ok: true });
+    return;
+  }
+  if (req.method === "POST" && pathname === "/sources/cookie") {
+    const body = await readJson(req);
+    const record = body && typeof body === "object" ? body as { id?: unknown; cookie?: unknown } : {};
+    const cookie = typeof record.cookie === "string" ? record.cookie.trim() : "";
+    if (typeof record.id !== "string" || cookie.length === 0) {
+      writeJson(res, 400, { ok: false, error: "missing_cookie", message: "把浏览器里复制的 Cookie 整段粘进来" });
+      return;
+    }
+    const status = await sources.saveCookie(record.id, cookie);
+    if (!status) {
+      writeJson(res, 404, { ok: false, error: "unknown_source", message: "没有这个音源" });
+      return;
+    }
+    writeJson(res, 200, { ok: true, status });
+    return;
+  }
+  if (req.method === "POST" && pathname === "/sources/logout") {
+    const body = await readJson(req);
+    const id = body && typeof body === "object" ? (body as { id?: unknown }).id : undefined;
+    const status = typeof id === "string" ? sources.logout(id) : null;
+    writeJson(res, status ? 200 : 404, status ? { ok: true, status } : { ok: false, error: "unknown_source", message: "没有这个音源" });
+    return;
+  }
+  if (req.method === "GET" && pathname === "/sources/qr/start") {
+    const id = url.searchParams.get("source") ?? "tx";
+    const scanner = sources.get(id) as unknown as Scannable | undefined;
+    if (!scanner?.scanStart) {
+      writeJson(res, 400, { ok: false, error: "unsupported", message: "这个音源不支持扫码，请用 Cookie 导入" });
+      return;
+    }
+    try {
+      const ticket = await scanner.scanStart();
+      writeJson(res, 200, { ok: true, source: id, key: ticket.key, image: ticket.image });
+    } catch (error) {
+      writeJson(res, 502, { ok: false, error: "qr_failed", message: error instanceof Error ? error.message : "二维码获取失败" });
+    }
+    return;
+  }
+  if (req.method === "GET" && pathname === "/sources/qr/check") {
+    const id = url.searchParams.get("source") ?? "tx";
+    const key = url.searchParams.get("key") ?? "";
+    const scanner = sources.get(id) as unknown as Scannable | undefined;
+    if (!scanner?.scanCheck || key.length === 0) {
+      writeJson(res, 400, { ok: false, error: "unsupported", message: "扫码参数不完整" });
+      return;
+    }
+    const result = await scanner.scanCheck(key);
+    if (result.state === "ok" && scanner.currentCookie) {
+      const cookie = scanner.currentCookie();
+      if (cookie) await sources.saveCookie(id, cookie);
+    }
+    writeJson(res, 200, { ok: true, source: id, state: result.state, status: result.status ?? null });
+    return;
+  }
+  writeJson(res, 404, { ok: false, error: "missing", message: "没有这个接口" });
 }
 
 function writeJson(res: http.ServerResponse, status: number, body: unknown): void {

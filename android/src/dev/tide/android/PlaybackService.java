@@ -37,9 +37,39 @@ public class PlaybackService extends Service {
     public void run() {
       if (!playing) return;
       persistPosition();
+      snapshot();
       handler.postDelayed(this, 5000);
     }
   };
+  /** Coalesces bursts of state changes into one prefs write. */
+  private final Runnable snapshotSoon = new Runnable() {
+    public void run() {
+      snapshot();
+    }
+  };
+
+  /**
+   * Persist everything needed to rebuild the session after Android reclaims the process:
+   * the track index, the playhead and whether the user had it playing. The queue itself is
+   * already on disk from {@link #play}.
+   */
+  private void snapshot() {
+    try {
+      android.content.SharedPreferences.Editor e =
+          getSharedPreferences("tide", 0)
+              .edit()
+              .putInt("queueIndex", Math.max(0, index))
+              .putBoolean("wasPlaying", playing)
+              .putLong("sessionSavedAt", System.currentTimeMillis());
+      long at =
+          pendingSeekPosition >= 0
+              ? pendingSeekPosition
+              : prepared && player != null ? position() : -1;
+      if (at > 0) e.putLong("resumePosition", at);
+      e.apply();
+    } catch (Exception ignored) {
+    }
+  }
 
   public Song current() {
     return index >= 0 && index < queue.size() ? queue.get(index) : null;
@@ -148,7 +178,13 @@ public class PlaybackService extends Service {
   }
 
   public int onStartCommand(Intent intent, int flags, int id) {
-    if (intent == null) return START_NOT_STICKY;
+    // The system restarts a sticky service with a null intent after the process has been
+    // reclaimed. Rebuilding the last session here is what keeps the queue, the artwork and
+    // the notification alive for someone who spent an hour in another app.
+    if (intent == null) {
+      restorePaused();
+      return START_STICKY;
+    }
     String action = intent.getAction();
     if ("start".equals(action)) {
       promote();
@@ -172,7 +208,7 @@ public class PlaybackService extends Service {
     else if ("previous".equals(action)) next(-1);
     else if ("favorite".equals(action)) toggleFavorite();
     else if ("stop".equals(action)) stopSelf();
-    return START_NOT_STICKY;
+    return "stop".equals(action) ? START_NOT_STICKY : START_STICKY;
   }
 
   public static void start(Context c, List<Song> rows, int at) {
@@ -195,9 +231,32 @@ public class PlaybackService extends Service {
   }
 
   private void restorePaused() {
-    if (current() == null || player != null || loading) return;
-    long savedPosition = Math.max(0, getSharedPreferences("tide", 0).getLong("resumePosition", 0));
-    play(index, savedPosition, false, true);
+    if (player != null || loading) return;
+    if (current() == null) {
+      queue.clear();
+      queue.addAll(Song.read(this, "queue"));
+      int saved = getSharedPreferences("tide", 0).getInt("queueIndex", 0);
+      index = queue.isEmpty() ? -1 : Math.max(0, Math.min(queue.size() - 1, saved));
+    }
+    if (queue.isEmpty()) {
+      stopSelf();
+      return;
+    }
+    android.content.SharedPreferences prefs = getSharedPreferences("tide", 0);
+    long savedPosition = Math.max(0, prefs.getLong("resumePosition", 0));
+    // A kill during playback should come back playing, exactly like the system media
+    // notification promises; a kill while paused must stay paused.
+    play(index, savedPosition, prefs.getBoolean("wasPlaying", false), true);
+  }
+
+  /** True when a previous session is on disk, even if the process was reclaimed. */
+  public static boolean hasSavedSession(Context c) {
+    return !Song.read(c, "queue").isEmpty();
+  }
+
+  /** Last known position of the persisted session, in milliseconds. */
+  public static long savedPosition(Context c) {
+    return Math.max(0, c.getSharedPreferences("tide", 0).getLong("resumePosition", 0));
   }
 
   public void play(int at) {
@@ -219,7 +278,12 @@ public class PlaybackService extends Service {
     playWhenReady = shouldPlay;
     pendingSeekPosition = -1;
     Song.save(this, "queue", queue);
-    android.content.SharedPreferences.Editor resume = getSharedPreferences("tide", 0).edit().putInt("queueIndex", index);
+    android.content.SharedPreferences.Editor resume =
+        getSharedPreferences("tide", 0)
+            .edit()
+            .putInt("queueIndex", index)
+            .putBoolean("wasPlaying", shouldPlay)
+            .putLong("sessionSavedAt", System.currentTimeMillis());
     if (!restoring) resume.putLong("resumePosition", 0);
     resume.apply();
     promote();
@@ -228,9 +292,12 @@ public class PlaybackService extends Service {
     worker.execute(
         () -> {
           try {
+            String quality =
+                getSharedPreferences("tide", 0).getString("quality", "standard");
             String uri =
-                new Cloud(this)
-                    .stream(song, getSharedPreferences("tide", 0).getString("quality", "standard"));
+                Sources.isThirdParty(song.id)
+                    ? Sources.stream(this, song, quality)
+                    : new Cloud(this).stream(song, quality);
             handler.post(
                 () -> {
                   if (token != generation) return;
@@ -284,7 +351,7 @@ public class PlaybackService extends Service {
                           return true;
                         });
                     if (song.uri.isEmpty()) {
-                      Map<String,String> headers=new HashMap<>();headers.put("Referer","https://music.163.com/");headers.put("User-Agent","Mozilla/5.0 TideAndroid");
+                      Map<String,String> headers=new HashMap<>();headers.put("Referer",Sources.referer(Sources.sourceOf(song.id)));headers.put("User-Agent","Mozilla/5.0 TideAndroid");
                       player.setDataSource(PlaybackService.this,Uri.parse(uri),headers);
                     } else player.setDataSource(this, Uri.parse(uri));
                     player.prepareAsync();
@@ -295,7 +362,9 @@ public class PlaybackService extends Service {
             String loaded;
             String translated="", romanized="";
             try {
-              if(song.uri.isEmpty()) {
+              if(Sources.isThirdParty(song.id)) {
+                loaded=Sources.lyric(this,song);
+              } else if(song.uri.isEmpty()) {
                 org.json.JSONObject bundle=new Cloud(this).lyricBundle(song);
                 loaded=bundle.optJSONObject("lrc")==null?"":bundle.getJSONObject("lrc").optString("lyric");
                 translated=bundle.optJSONObject("tlyric")==null?"":bundle.getJSONObject("tlyric").optString("lyric");
@@ -385,6 +454,7 @@ public class PlaybackService extends Service {
       }
     playing = false;
     persistPosition();
+    snapshot();
     changed();
     if (foreground) {
       stopForeground(false);
@@ -399,6 +469,7 @@ public class PlaybackService extends Service {
         pendingSeekPosition = target;
         getSharedPreferences("tide", 0).edit().putLong("resumePosition", target).apply();
         player.seekTo((int) target, MediaPlayer.SEEK_CLOSEST);
+        snapshot();
         changed();
       } catch (Exception ignored) {
       }
@@ -520,8 +591,17 @@ public class PlaybackService extends Service {
   }
 
   private void promote() {
-    startForeground(11, notification());
-    foreground = true;
+    try {
+      startForeground(11, notification());
+      foreground = true;
+    } catch (Exception restricted) {
+      // Android 12+ refuses a foreground promotion from the background. Keep the session
+      // usable through the plain notification instead of taking the process down.
+      try {
+        getSystemService(NotificationManager.class).notify(11, notification());
+      } catch (Exception ignored) {
+      }
+    }
   }
 
   private void changed() {
@@ -548,6 +628,8 @@ public class PlaybackService extends Service {
     session.setPlaybackState(p.build());
     getSystemService(NotificationManager.class).notify(11, notification());
     sendBroadcast(new Intent(UPDATE).setPackage(getPackageName()));
+    handler.removeCallbacks(snapshotSoon);
+    handler.postDelayed(snapshotSoon, 1200);
   }
 
   private void fail(String text) {
@@ -572,6 +654,7 @@ public class PlaybackService extends Service {
 
   public void onDestroy() {
     persistPosition();
+    snapshot();
     handler.removeCallbacks(checkpoint);
     generation++;
     releasePlayer();
@@ -589,6 +672,7 @@ public class PlaybackService extends Service {
 
   public void onTaskRemoved(Intent rootIntent) {
     persistPosition();
+    snapshot();
     super.onTaskRemoved(rootIntent);
   }
 

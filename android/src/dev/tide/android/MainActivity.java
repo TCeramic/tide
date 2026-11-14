@@ -1326,13 +1326,21 @@ public class MainActivity extends Activity {
 
   private JSONObject playbackJson() throws JSONException {
     PlaybackService p = service();
+    // With the process reclaimed the service is gone for a moment; report the persisted
+    // session instead of an empty player so the shell can offer "continue where you left".
+    List<Song> saved = p == null ? Song.read(this, "queue") : Collections.<Song>emptyList();
+    int savedIndex = Math.max(0, prefs.getInt("queueIndex", 0));
+    Song savedSong = saved.isEmpty() ? null : saved.get(Math.min(saved.size() - 1, savedIndex));
+    long savedPosition = PlaybackService.savedPosition(this);
     JSONObject j =
         new JSONObject()
             .put("playing", p != null && p.playing)
             .put("loading", p != null && p.loading)
             .put("error", p == null ? "" : p.error)
-            .put("position", p == null ? 0 : p.position())
-            .put("duration", p == null ? 0 : p.duration());
+            .put("position", p != null ? p.position() : savedPosition)
+            .put("duration", p != null ? p.duration() : savedSong == null ? 0 : savedSong.duration)
+            .put("resumeAvailable", p == null && savedSong != null)
+            .put("resumePosition", savedPosition);
     JSONArray lyrics = new JSONArray();
     if (p != null)
       for (Lyrics.Line line : p.lyrics)
@@ -1370,7 +1378,8 @@ public class MainActivity extends Activity {
               .put("nickname", prefs.getString("nickname", ""))
               .put("avatar",prefs.getString("avatar",""))
               .put("repeat",prefs.getString("repeat","list"))
-              .put("quality",prefs.getString("quality","standard"));
+              .put("quality",prefs.getString("quality","standard"))
+              .put("sources", Sources.discover(this));
       mobileMessage("setState", j.toString());
     } catch (Exception e) {
       toast("界面同步失败");
@@ -1435,6 +1444,7 @@ public class MainActivity extends Activity {
         break;
       case "ready":
         webReady = true;
+        if (service() == null) PlaybackService.restoreIfAvailable(this);
         pushMobileState();
         refreshCloudLikes();
         String sessionCookie=CookieManager.getInstance().getCookie("https://music.163.com");
@@ -1574,6 +1584,27 @@ public class MainActivity extends Activity {
       case "qr-cancel":
         cancelQrChallenge(data.optString("requestId", ""));
         break;
+      case "search":
+        if (Sources.isSource(data.optString("source"))) sourceSearch(data);
+        else cloudAction(action, data);
+        break;
+      case "source-cookie": {
+        String source = data.optString("source");
+        if (!Sources.isSource(source)) throw new IllegalArgumentException("未知音源");
+        String cookie = data.optString("cookie", "").trim();
+        Sources.saveCookie(this, source, cookie);
+        pushMobileState();
+        toast(cookie.isEmpty() ? "已清除" + Sources.nameOf(source) + " Cookie" : "已保存" + Sources.nameOf(source) + " Cookie");
+        break;
+      }
+      case "source-logout": {
+        String source = data.optString("source");
+        if (!Sources.isSource(source)) throw new IllegalArgumentException("未知音源");
+        Sources.logout(this, source);
+        pushMobileState();
+        toast("已退出" + Sources.nameOf(source));
+        break;
+      }
       case "account":
       case "create-playlist":
       case "album":
@@ -1581,7 +1612,6 @@ public class MainActivity extends Activity {
       case "liked-songs":
       case "collect":
       case "refresh-likes":
-      case "search":
         cloudAction(action, data);
         break;
       case "captcha":
@@ -1607,6 +1637,52 @@ public class MainActivity extends Activity {
             .show();
         break;
     }
+  }
+
+  private void sourceSearch(JSONObject data) {
+    final String source = data.optString("source"), key = data.optString("key", "").trim();
+    final int offset = Math.max(0, Math.min(1000, data.optInt("offset")));
+    if (key.isEmpty() || key.length() > 100) {
+      toast("搜索关键词无效");
+      return;
+    }
+    jobs.execute(
+        () -> {
+          try {
+            ArrayList<Song> found = Sources.search(this, source, key, offset);
+            ArrayList<Song> merged = new ArrayList<>();
+            synchronized (results) {
+              if (offset == 0) results.clear();
+              results.addAll(found);
+              java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<>();
+              for (Song s : results) if (seen.add(s.id)) merged.add(s);
+            }
+            JSONObject response =
+                new JSONObject()
+                    .put("type", "search")
+                    .put("kind", "songs")
+                    .put("key", key)
+                    .put("offset", offset)
+                    .put("nextOffset", offset + found.size())
+                    .put("items", webSongs(merged))
+                    .put("hasMore", found.size() >= 30);
+            mobileMessage("result", response.toString());
+          } catch (Exception e) {
+            String message = e.getMessage() == null || e.getMessage().isEmpty() ? "搜索失败" : e.getMessage();
+            try {
+              mobileMessage(
+                  "result",
+                  new JSONObject()
+                      .put("type", "search")
+                      .put("kind", "songs")
+                      .put("key", key)
+                      .put("offset", offset)
+                      .toString());
+              mobileMessage("toast", JSONObject.quote(message));
+            } catch (Exception ignored) {
+            }
+          }
+        });
   }
 
   private void cloudAction(String action, JSONObject data) throws Exception {

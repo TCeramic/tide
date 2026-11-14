@@ -423,14 +423,27 @@ html[data-mobile=true][data-color-mode=light] #app .home-index{color:#1f3b4d;opa
 html[data-mobile=true][data-color-mode=light] #app .home-tagline{color:#233c4c}
 
 /* 歌词舞台 */
-#stage-view{position:fixed;inset:0;z-index:90;background:#05070b;overflow:hidden}
-#stage-host{position:absolute;inset:0}
+#stage-view{position:fixed;inset:0;z-index:90;background:#05070b;overflow:hidden;isolation:isolate}
+/* 舞台背景：当前封面做虚化底，再叠两层缓慢漂移的主题色光斑。
+   舞台画布本身是透明底（LumiKernel transparent:true），所以这层会直接透出来；
+   不用 Paper Shader 是因为舞台期间已 setRenderingActive(false)，且手机 GPU 要留给 60fps 的歌词排版。 */
+.stage-backdrop{position:absolute;inset:-14%;z-index:0;background-color:var(--stage-bg,#05070b);background-image:var(--stage-art,none);background-position:center;background-size:cover;background-repeat:no-repeat;filter:blur(18px) saturate(1.3) brightness(.66);transform:scale(1.1);opacity:.96;pointer-events:none}
+html[data-color-mode=light] .stage-backdrop{filter:blur(20px) saturate(1.12) brightness(.98)}
+#stage-view::after{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(180deg,rgba(3,7,11,.14),rgba(3,7,11,.36) 52%,rgba(3,7,11,.58))}
+html[data-color-mode=light] #stage-view::after{background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.28))}
+.stage-backdrop::before,.stage-backdrop::after{content:'';position:absolute;width:88vmax;height:88vmax;border-radius:50%;filter:blur(46px);mix-blend-mode:screen;opacity:.5;will-change:transform}
+.stage-backdrop::before{left:-26vmax;top:-22vmax;background:radial-gradient(circle at 42% 44%,var(--stage-glow,#2a7d94),transparent 64%);animation:tide-stage-drift-a 24s ease-in-out infinite alternate}
+.stage-backdrop::after{right:-28vmax;bottom:-24vmax;background:radial-gradient(circle at 58% 54%,var(--stage-accent,#89d8ec),transparent 66%);animation:tide-stage-drift-b 31s ease-in-out infinite alternate}
+@keyframes tide-stage-drift-a{from{transform:translate3d(-5%,-3%,0) scale(1)}to{transform:translate3d(12%,9%,0) scale(1.22)}}
+@keyframes tide-stage-drift-b{from{transform:translate3d(4%,6%,0) scale(1.12)}to{transform:translate3d(-10%,-7%,0) scale(.94)}}
+@media (prefers-reduced-motion:reduce){.stage-backdrop::before,.stage-backdrop::after{animation:none}}
+#stage-host{position:absolute;inset:0;z-index:1}
 #stage-host canvas{display:block;width:100%;height:100%}
-.stage-top{position:absolute;top:calc(10px + var(--safe-top,0px));left:calc(12px + var(--safe-left,0px));right:calc(12px + var(--safe-right,0px));display:flex;align-items:center;gap:12px;z-index:3;pointer-events:none}
+.stage-top{position:absolute;top:calc(10px + var(--safe-top,0px));left:calc(12px + var(--safe-left,0px));right:calc(12px + var(--safe-right,0px));display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:3;pointer-events:none}
 .stage-top button{pointer-events:auto;height:38px;min-width:38px;padding:0 14px;border-radius:19px;border:1px solid rgba(255,255,255,.18);background:rgba(8,16,24,.56);color:#eff7ff;backdrop-filter:blur(16px) saturate(1.1);box-shadow:0 6px 20px rgba(0,0,0,.28)}
 #stage-exit{font-size:22px;line-height:1;padding:0}
-.stage-name{flex:1;font-size:12.5px;letter-spacing:.08em;color:rgba(240,248,255,.76);text-shadow:0 1px 14px rgba(0,0,0,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#stage-pack-toggle{font-size:12px}
+#stage-pack-toggle{width:38px;min-width:38px;padding:0;margin-left:auto;font-size:15px;line-height:1;letter-spacing:.04em;border-color:rgba(255,255,255,.52);background:rgba(6,13,20,.76);box-shadow:0 0 0 1px rgba(0,0,0,.28),0 6px 20px rgba(0,0,0,.36)}
+#stage-pack-toggle:focus-visible{outline:2px solid rgba(159,230,247,.85);outline-offset:2px}
 .stage-packs{position:absolute;right:calc(12px + var(--safe-right,0px));top:calc(56px + var(--safe-top,0px));display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:16px;border:1px solid rgba(255,255,255,.16);background:rgba(8,16,24,.82);backdrop-filter:blur(20px);z-index:4;min-width:112px}
 .stage-packs button{border:0;background:none;color:#eaf4ff;font-size:13px;text-align:left;padding:9px 12px;border-radius:10px}
 .stage-packs button[aria-pressed=true]{background:rgba(137,216,236,.18);color:#9fe6f7}
@@ -438,7 +451,7 @@ html[data-mobile=true][data-color-mode=light] #app .home-tagline{color:#233c4c}
 /* 2026-10 mobile lyric stage: the host is injected at runtime, so it needs the
    same fill rule the desktop shell uses; without it the pixel canvas stays at
    its low-resolution intrinsic size in the top-left corner. */
-html[data-mobile=true] .tide-lyric-stage-host{position:absolute;inset:0;overflow:hidden;z-index:0}
+html[data-mobile=true] .tide-lyric-stage-host{position:absolute;inset:0;overflow:hidden;z-index:1}
 html[data-mobile=true] .tide-lyric-stage-canvas{display:block;width:100%;height:100%;pointer-events:none}
 html[data-mobile=true] .tide-bit-stage-canvas{image-rendering:pixelated}
 
@@ -550,3 +563,12 @@ html[data-mobile=true] .tide-bit-stage-canvas{image-rendering:pixelated}
  #app #player-menu{position:fixed;top:56px;right:12px;width:min(280px,46vw);max-height:calc(100dvh - 68px);overflow-y:auto;overscroll-behavior:contain;z-index:40}
 }
 .dropdown-menu{max-height:calc(100dvh - 80px);overflow-y:auto;overscroll-behavior:contain}
+
+/* --- 第三方音源 --- */
+html[data-mobile=true] #app .source-pick{display:flex;align-items:center;margin:2px 0 10px}
+html[data-mobile=true] #app .source-pick select{flex:1;min-height:36px;padding:0 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font:inherit;font-size:13px}
+html[data-mobile=true] #app .search-tabs button[disabled]{opacity:.38}
+html[data-mobile=true] #app .source-row{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+html[data-mobile=true] #app .source-head{display:flex;align-items:center;justify-content:space-between;font-size:13px}
+html[data-mobile=true] #app .source-cookie{min-height:64px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:color-mix(in srgb,var(--surface) 88%,transparent);color:var(--text);font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical}
+

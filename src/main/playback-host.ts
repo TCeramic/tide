@@ -10,6 +10,7 @@ import { loadTideToday } from "./tide-today";
 import { loopbackJson } from "./session-host";
 import {
   Ipc,
+  isSongId,
   type ApiFailure,
   type MediaCue,
   type PlaybackBusEvent,
@@ -140,7 +141,8 @@ export function attachPlayback(
     if (!media.url) {
       currentMedia = null;
       sendMedia(track.id, null);
-      if (media.signedOut) send(Ipc.notice, "登录已过期，请重新登录");
+      if (media.signedOut) send(Ipc.notice, media.message ?? "登录已过期，请重新登录");
+      else if (media.message) send(Ipc.notice, media.message);
       return publish(machine.fail(media.signedOut ? "signed_out" : "no_url"));
     }
     if (media.level && media.requested && media.level !== media.requested) {
@@ -533,14 +535,15 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
-function readMediaBody(body: unknown): { url: string | null; signedOut: boolean; level?: string; requested?: string } {
+function readMediaBody(body: unknown): { url: string | null; signedOut: boolean; level?: string; requested?: string; message?: string } {
   if (!body || typeof body !== "object") return { url: null, signedOut: false };
-  const record = body as { error?: unknown; url?: unknown; signedOut?: unknown; level?: unknown; requested?: unknown };
+  const record = body as { error?: unknown; url?: unknown; signedOut?: unknown; level?: unknown; requested?: unknown; message?: unknown };
   const level = typeof record.level === "string" ? record.level : undefined;
   const requested = typeof record.requested === "string" ? record.requested : undefined;
-  if (record.signedOut === true || record.error === "signed_out") return { url: null, signedOut: true, level, requested };
-  if (typeof record.url === "string" && isHttpUrl(record.url)) return { url: record.url, signedOut: false, level, requested };
-  return { url: null, signedOut: false, level, requested };
+  const message = typeof record.message === "string" && record.message.length > 0 ? record.message : undefined;
+  if (record.signedOut === true || record.error === "signed_out") return { url: null, signedOut: true, level, requested, message };
+  if (typeof record.url === "string" && isHttpUrl(record.url)) return { url: record.url, signedOut: false, level, requested, message };
+  return { url: null, signedOut: false, level, requested, message };
 }
 
 function parseHits(value: unknown): SearchHit[] | null {
@@ -557,7 +560,7 @@ function parseHits(value: unknown): SearchHit[] | null {
 function parseHit(value: unknown): SearchHit | null {
   if (!value || typeof value !== "object") return null;
   const candidate = value as Record<string, unknown>;
-  if (typeof candidate.id !== "string" || !/^(\d{1,20}|local-[a-f0-9]{12})$/.test(candidate.id)) return null;
+  if (typeof candidate.id !== "string" || !isSongId(candidate.id)) return null;
   if (!isShortText(candidate.title) || !isShortText(candidate.artist)) return null;
   if (typeof candidate.durationMs !== "number" || !Number.isFinite(candidate.durationMs)) return null;
   if (candidate.durationMs < 0 || candidate.durationMs > 24 * 60 * 60 * 1000) return null;

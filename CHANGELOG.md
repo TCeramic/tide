@@ -5,6 +5,18 @@
 - 设置使用原版胶囊 / 点阵标签，点阵播放进度与音量使用原版滑杆。
 - 保留业务布局、歌词深色底板和原有播放器功能；补跨平台权限测试及白色峰值歌词对比度验证。
 
+# 1.1.6 · 音源与安卓后台
+
+- 桌面与安卓都能在搜索框旁切换音源：网易云音乐、QQ 音乐、酷我音乐、酷狗音乐，还能加自定义音源。第三方音源只有单曲，歌手 / 专辑 / 歌词分类会禁用。
+- QQ 音乐播放需要登录：桌面在「设置 → 音源」扫码或粘贴 Cookie；安卓在同一处粘贴 `y.qq.com` 的 Cookie（必须含 `qm_keyst`）。酷我与酷狗免登录可用，粘贴 Cookie 能提高可用性。
+- 设置新增「音源」页：登录状态、二维码、Cookie 导入与退出，自定义音源支持 Meting 兼容接口或自己的 HTTP 端点，模板可一键填入。
+- 收藏、队列、歌单、历史沿用原样。第三方曲目 id 带 `tx:` / `kw:` / `kg:` 前缀，播放地址在点击时才换取，拿不到时给提示而不是静默失败。
+- 安卓后台：播放服务改为 `START_STICKY`，进程被系统回收后按保存的队列和位置恢复；播放中被杀回来继续播，暂停中被杀保持暂停。首页与播放页显示「上次停在 xx:xx · 点播放继续」。
+- 第三方封面不再被 CSP 拦下；第三方拿不到播放地址时会说明原因（需要登录 / 暂无版权），不再统一说成「登录已过期」。
+- 安卓版本 0.4.7，桌面版本 1.1.6。
+
+Third-party sources (QQ / Kuwo / Kugou) sit next to the search box on desktop and Android, with a settings page for login, cookies and custom manifests. Android playback now survives being killed in the background: the service restarts sticky and resumes the saved queue and position.
+
 # 更新记录 / Changelog
 
 ## 0.9.1

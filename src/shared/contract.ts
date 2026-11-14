@@ -37,6 +37,15 @@ export const Ipc = {
   artistSongs: "tide:artist:songs",
   albumTracks: "tide:album:tracks",
   lyric: "tide:lyric",
+  sourcesList: "tide:sources:list",
+  sourcesCookie: "tide:sources:cookie",
+  sourcesLogout: "tide:sources:logout",
+  sourcesQrStart: "tide:sources:qr:start",
+  sourcesQrCheck: "tide:sources:qr:check",
+  sourcesCustomList: "tide:sources:custom:list",
+  sourcesCustomAdd: "tide:sources:custom:add",
+  sourcesCustomRemove: "tide:sources:custom:remove",
+  sourcesTemplate: "tide:sources:template",
   likeSong: "tide:song:like",
   collectSong: "tide:song:collect",
   playNext: "tide:cmd:play-next",
@@ -226,6 +235,39 @@ export interface SearchResult {
   albums: AlbumSummary[];
 }
 
+/** One row of the source picker. NetEase is listed too so the picker is complete. */
+export interface SourceStatusInfo {
+  id: string;
+  name: string;
+  kind: "builtin" | "custom";
+  requiresLogin: boolean;
+  loggedIn: boolean;
+  nickname?: string;
+  hint?: string;
+}
+
+export interface SourcesReply {
+  ok: true;
+  sources: SourceStatusInfo[];
+}
+
+export interface CustomSourceEntry {
+  id: string;
+  name: string;
+  version?: number;
+  apiVersion?: number;
+  transport?: "meting" | "http";
+  endpoint?: string;
+  server?: string;
+  token?: string;
+  [key: string]: unknown;
+}
+
+/** Song ids accepted by the bus: NetEase digits, local files, and prefixed third-party ids. */
+export function isSongId(value: string): boolean {
+  return /^(?:\d{1,20}|local-[a-f0-9]{12}|[a-z][a-z0-9_-]{0,29}:[A-Za-z0-9._~-]{1,120})$/.test(value);
+}
+
 export interface LyricLine {
   timeMs: number;
   text: string;
@@ -402,10 +444,19 @@ export interface TideBridge {
   logout(): Promise<SessionSnapshot | ApiFailure>;
   startQr(): Promise<QrTicket | ApiFailure>;
   checkQr(key: string): Promise<QrCheck | ApiFailure>;
-  search(keywords: string, type?: number, offset?: number): Promise<SearchResult | ApiFailure>;
+  search(keywords: string, type?: number, offset?: number, source?: string): Promise<SearchResult | ApiFailure>;
   artistSongs(id: string): Promise<SearchResult | ApiFailure>;
   albumTracks(id: string): Promise<SearchResult | ApiFailure>;
   lyric(id: string): Promise<LyricPayload | ApiFailure>;
+  sources(): Promise<SourcesReply | ApiFailure>;
+  saveSourceCookie(id: string, cookie: string): Promise<ApiFailure | { ok: true; status: SourceStatusInfo }>;
+  logoutSource(id: string): Promise<ApiFailure | { ok: true; status: SourceStatusInfo }>;
+  startSourceQr(id: string): Promise<ApiFailure | { ok: true; source: string; key: string; image: string }>;
+  checkSourceQr(id: string, key: string): Promise<ApiFailure | { ok: true; source: string; state: string; status: SourceStatusInfo | null }>;
+  customSources(): Promise<ApiFailure | { ok: true; manifests: CustomSourceEntry[] }>;
+  addCustomSource(manifest: unknown): Promise<ApiFailure | { ok: true; manifest: CustomSourceEntry }>;
+  removeCustomSource(id: string): Promise<ApiFailure | { ok: true }>;
+  customSourceTemplate(): Promise<ApiFailure | { ok: true; manifest: CustomSourceEntry }>;
   queueRemove(index: number): Promise<PlaybackSnapshot>;
   queueMove(from: number, to: number): Promise<PlaybackSnapshot>;
   queueClear(): Promise<PlaybackSnapshot>;
