@@ -26,3 +26,15 @@ export function sampleAudioReactivity(now:number):{bass:number;beat:number}{
   pulse=Math.max(pulse*Math.exp(-dt*8),Math.min(1,onset));previous=energy;
   return {bass:energy,beat:pulse};
 }
+/** Log-spaced band levels in 0..1 from the shared analyser. False when nothing is playing through it. */
+export function sampleAudioSpectrum(out:Float32Array):boolean{
+  if(!analyser||!bins||!audio||audio.paused)return false;
+  analyser.getByteFrequencyData(bins);
+  const usable=Math.floor(bins.length*.72),bands=out.length;
+  for(let band=0;band<bands;band++){
+    const from=Math.max(1,Math.floor(Math.pow(usable,band/bands))),to=Math.max(from+1,Math.floor(Math.pow(usable,(band+1)/bands)));
+    let sum=0;for(let i=from;i<to;i++)sum+=bins[i]??0;
+    out[band]=Math.min(1,sum/(to-from)/255*1.15);
+  }
+  return true;
+}
