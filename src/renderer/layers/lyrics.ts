@@ -97,7 +97,7 @@ export function mountLyrics(root: HTMLElement): {
   const optionsPanel=document.createElement("div");optionsPanel.className="lyric-options-panel";optionsPanel.hidden=true;
   const stagePickerLabel=document.createElement("label");stagePickerLabel.className="lyric-stage-picker";stagePickerLabel.textContent="歌词舞台";
   const stagePicker=document.createElement("select");stagePicker.setAttribute("aria-label","歌词舞台");
-  for(const [value,label] of [["","常规"],["sonnet","商籁"],["tempera","凝彩"],["lumiere","绘光"],["hanabi","花火"],["pixel-bit","像素信号"]] as const){const option=document.createElement("option");option.value=value;option.textContent=label;stagePicker.append(option);}
+  for(const [value,label] of [["","常规"],["sonnet","商籁"],["tempera","凝彩"],["lumiere","绘光"],["hanabi","花火"],["pixel-bit","像素信号"],["particle-tide","粒子潮"]] as const){const option=document.createElement("option");option.value=value;option.textContent=label;stagePicker.append(option);}
   stagePickerLabel.append(stagePicker);
   const stageStatus=document.createElement("p");stageStatus.className="lyric-stage-status";stageStatus.setAttribute("role","status");stageStatus.setAttribute("aria-live","polite");stageStatus.hidden=true;
   optionsPanel.append(stagePickerLabel,stageStatus,tools,offsetMenu);

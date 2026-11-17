@@ -3,8 +3,9 @@ import type { PerformanceTier, YrcLine } from "../../shared/contract";
 import type { LumiKernelHandle, LumiLine } from "./engine";
 import { toLumiLines } from "./lines";
 import { mountBitStage } from "./pixel-bit";
+import { mountParticleTideStage } from "./particle-tide";
 
-export type LyricStagePack = "sonnet" | "tempera" | "lumiere" | "hanabi" | "pixel-bit";
+export type LyricStagePack = "sonnet" | "tempera" | "lumiere" | "hanabi" | "pixel-bit" | "particle-tide";
 
 export interface LyricStageTheme {
   name?: string;
@@ -677,5 +678,6 @@ class LyricStageView implements LyricStageHandle {
 /** Mounts one original LumiSynth scene over Tide's lyrics; Tide owns time, visibility and teardown. */
 export function mountLyricStage(host: HTMLElement, initialState: LyricStageState, onError?: LyricStageErrorHandler): LyricStageHandle {
   if (initialState.pack === "pixel-bit") return mountBitStage(host, initialState, onError);
+  if (initialState.pack === "particle-tide") return mountParticleTideStage(host, initialState, onError);
   return new LyricStageView(host, initialState, onError);
 }
