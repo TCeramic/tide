@@ -1,0 +1,67 @@
+/* 夜航 Night Tide — phone layer on top of mobile.css. Typography and rules instead of stacked cards. */
+html[data-mobile="true"] {
+  --nt-serif: "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", serif;
+  --nt-dot: "Doto", ui-monospace, monospace;
+  --nt-accent: #FF6A2B;
+  --nt-on-accent: #0A0B0D;
+  --nt-fg: #ECE7DD;
+  --nt-muted: #9A958C;
+  --nt-line: rgba(236, 231, 221, 0.12);
+}
+html[data-mobile="true"][data-shell="lattice"][data-color-mode="light"] {
+  --nt-accent: #1D4FC4; --nt-on-accent: #FFFFFF; --nt-fg: #141414; --nt-muted: #5A564F; --nt-line: rgba(20, 20, 20, 0.12);
+}
+html[data-mobile="true"][data-shell="lens"] { --nt-accent: #8FD8FF; --nt-on-accent: #04122E; --nt-fg: #EAF2FF; --nt-muted: #B4C6E3; --nt-line: rgba(214, 236, 255, 0.16); }
+html[data-mobile="true"][data-shell="lens"][data-color-mode="light"] { --nt-accent: #1D4FC4; --nt-on-accent: #FFFFFF; --nt-fg: #15171B; --nt-muted: #44546B; --nt-line: rgba(14, 26, 43, 0.14); }
+
+/* Home: flat sections separated by hairlines. */
+html[data-mobile="true"] #home-page .home-card {
+  background: none !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--nt-line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+html[data-mobile="true"] #home-page .home-card > .lg-canvas,
+html[data-mobile="true"] #home-page .home-card::before,
+html[data-mobile="true"] #home-page .home-card::after { display: none !important; }
+html[data-mobile="true"] #home-page .home-tagline { display: none; }
+html[data-mobile="true"] #home-page .card-label {
+  font-family: var(--nt-dot);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--nt-accent) !important;
+}
+html[data-mobile="true"] #daily-card { align-items: flex-end !important; gap: 16px !important; padding-top: 6px !important; padding-bottom: 20px !important; }
+html[data-mobile="true"] #daily-title {
+  font-family: var(--nt-serif) !important;
+  font-weight: 900 !important;
+  font-size: clamp(38px, 11vw, 52px) !important;
+  line-height: 1 !important;
+  letter-spacing: 0.01em;
+  color: var(--nt-fg) !important;
+}
+html[data-mobile="true"] #daily-subtitle { color: var(--nt-muted) !important; font-size: 13px !important; }
+html[data-mobile="true"] #daily-meta { color: var(--nt-accent) !important; font-weight: 700; }
+html[data-mobile="true"] #daily-art { width: 108px !important; height: 108px !important; border-radius: 6px !important; box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35); }
+html[data-mobile="true"][data-shell="lens"] #daily-art { border-radius: 16px !important; }
+html[data-mobile="true"] #continue-card { padding-top: 12px !important; padding-bottom: 12px !important; }
+html[data-mobile="true"] #home-title { font-family: var(--nt-serif); font-weight: 700; color: var(--nt-fg) !important; }
+html[data-mobile="true"] #home-page .continue-action { background: var(--nt-accent) !important; color: var(--nt-on-accent) !important; border: 0 !important; box-shadow: none !important; }
+html[data-mobile="true"] #home-page .section-head h2 { font-size: 14px !important; font-weight: 700; letter-spacing: 0.08em; color: var(--nt-fg) !important; }
+html[data-mobile="true"] #home-page .home-duo { gap: 16px !important; }
+html[data-mobile="true"] #home-page .home-duo .home-card { border-bottom: 0 !important; border-top: 1px solid var(--nt-line) !important; }
+html[data-mobile="true"] #home-page .home-duo strong { font-family: var(--nt-serif); font-weight: 700; }
+
+/* Player and lyrics. */
+html[data-mobile="true"] #player-page :is(#player-title, .player-heading strong, .player-heading h1) { font-family: var(--nt-serif) !important; font-weight: 900 !important; }
+html[data-mobile="true"] #player-page .lyric-entry { font-family: var(--nt-serif); }
+html[data-mobile="true"] #player-page .lyric-entry .lyric-trans { font-family: inherit; }
+html[data-mobile="true"] #player-page .lyric-entry .lyric-roma { letter-spacing: 0.04em; opacity: 0.8; }
+html[data-mobile="true"] #language-options { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 0; }
+html[data-mobile="true"] #language-options button { text-align: left; font-size: 14px; white-space: nowrap; min-height: 40px; }
+html[data-mobile="true"] #language-options button[aria-pressed="true"] { color: var(--nt-accent) !important; }

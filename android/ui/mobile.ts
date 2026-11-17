@@ -93,7 +93,10 @@ function renderSettings(){const host=$('content-page');host.innerHTML='<section 
 function progress(data:Partial<State>){Object.assign(state,data);for(const id of ['play-button','dock-play'])icon($(id),state.playing?'pause':'play');if(!seeking)$<HTMLInputElement>('song-progress').value=String(state.duration?Math.round(state.position*1000/state.duration):0);$('song-time').textContent=clock(state.position);$('song-duration').textContent=clock(state.duration);$('player-status').textContent=state.error||(state.loading?'正在加载音乐…':(!state.playing&&state.resumeAvailable&&(state.resumePosition??0)>3000?'上次停在 '+clock(state.resumePosition!)+' · 点播放继续':''));setSeekFill();renderLyrics();syncStage();}
 const LYRIC_ANCHOR=.42;
 let lyricPreviewTimer=0;
-function lyricSource(){const original=state.lyrics??[],translation=state.translations??[],romaji=state.romaji??[];return {original,translation,romaji,source:lyricLanguage==='translation'?translation:lyricLanguage==='romaji'?romaji:original};}
+/** Same seven layer combinations as desktop: the first layer is the large line, the rest sit under it. */
+const LYRIC_LAYERS:Record<string,readonly ('original'|'romaji'|'translation')[]>={both:['original','translation'],'orig-roma':['original','romaji'],'orig-roma-trans':['original','romaji','translation'],'roma-trans':['romaji','translation'],original:['original'],translation:['translation'],romaji:['romaji']};
+function lyricLayers(){return LYRIC_LAYERS[lyricLanguage]??LYRIC_LAYERS.both!;}
+function lyricSource(){const original=state.lyrics??[],translation=state.translations??[],romaji=state.romaji??[];const bundle={original,translation,romaji};return {original,translation,romaji,source:bundle[lyricLayers()[0]!]};}
 function clearPreviewTimer(){if(lyricPreviewTimer){clearTimeout(lyricPreviewTimer);lyricPreviewTimer=0;}}
 function showCover(){delete document.documentElement.dataset.playerView;$('lyric-view').hidden=true;lyricManual=false;clearPreviewTimer();lyricPending=null;$('lyric-guide').hidden=true;$('player-menu').hidden=true;$('player-more').setAttribute('aria-expanded','false');}
 function showLyrics(){document.documentElement.dataset.playerView='lyrics';$('lyric-view').hidden=false;lyricActive=-1;renderLyrics();requestAnimationFrame(()=>scrollToActive(false));}
@@ -107,9 +110,9 @@ function renderLyrics(){
  const list=$('all-lyrics');
  if(key!==lyricKey){lyricKey=key;lyricActive=-1;list.replaceChildren();
    for(const row of source){const button=document.createElement('button');button.type='button';button.className='lyric-entry';button.dataset.time=String(row.time);const main=document.createElement('span');main.className='lyric-line';main.textContent=row.text;button.append(main);
-     if(lyricLanguage==='both'){const pair=translation.find(t=>Math.abs(t.time-row.time)<=500);if(pair){const sub=document.createElement('small');sub.className='lyric-trans';sub.textContent=pair.text;button.append(sub);}}
+     for(const layer of lyricLayers().slice(1)){const rows=layer==='romaji'?romaji:translation;const pair=rows.find(t=>Math.abs(t.time-row.time)<=500);if(pair){const sub=document.createElement('small');sub.className=layer==='romaji'?'lyric-trans lyric-roma':'lyric-trans';sub.textContent=pair.text;button.append(sub);}}
      list.append(button);}
-   if(!source.length){const p=document.createElement('p');p.className='lyric-empty';p.textContent=lyricLanguage==='translation'?'此歌曲暂无翻译':lyricLanguage==='romaji'?'此歌曲暂无罗马音':'纯音乐或暂无歌词';list.append(p);}
+   if(!source.length){const p=document.createElement('p');p.className='lyric-empty';p.textContent=lyricLayers()[0]==='translation'?'此歌曲暂无翻译':lyricLayers()[0]==='romaji'?'此歌曲暂无音译':'纯音乐或暂无歌词';list.append(p);}
    syncMenu();
  }
  if(seeking||lyricPending!==null)return;

@@ -9,7 +9,7 @@ const out=path.join(root,'android/assets/web');
 await build({entryPoints:[path.join(root,'build/lumisynth/entry.ts')],outfile:path.join(out,'lyric-stage-engine.js'),bundle:true,platform:'browser',format:'iife',globalName:'TideLumiStageEngine',target:'es2022',external:['mediabunny'],plugins:[lumiSynthAlias],logLevel:'info'});
 await mkdir(out,{recursive:true});
 await build({entryPoints:[path.join(root,'android/ui/mobile.ts')],bundle:true,platform:'browser',format:'iife',target:'chrome80',outfile:path.join(out,'mobile.js'),logLevel:'info',minify:true});
-for(const file of ['index.html','mobile.css'])await cp(path.join(root,'android/ui',file),path.join(out,file));
+for(const file of ['index.html','mobile.css','night-tide-mobile.css'])await cp(path.join(root,'android/ui',file),path.join(out,file));
 await cp(path.join(root,'src/renderer/native-fonts.css'),path.join(out,'native-fonts.css'));
 await cp(path.join(root,'src/renderer/vendor/fonts'),path.join(out,'fonts'),{recursive:true});
 await mkdir(path.join(out,'assets'),{recursive:true});
