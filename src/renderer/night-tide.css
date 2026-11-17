@@ -42,9 +42,14 @@ html:not([data-mobile="true"])[data-shell="lens"] {
 /* Lens keeps the deep-sea wallpaper in both modes, so its text stays light. */
 
 /* The floating TIDE emblems are replaced by the brand mark in the navigation island. */
-html:not([data-mobile="true"]) #app .native-point-hero,
-html:not([data-mobile="true"]) #app .liquid-metal-emblem,
+/* The point-set counter belonged to the old masthead; the live TIDE marks sit in .home-wordmark. */
 html:not([data-mobile="true"]) #app .native-set-control { display: none !important; }
+html:not([data-mobile="true"]) #app .home-wordmark {
+  display: block;
+  width: min(300px, 70%);
+  height: clamp(44px, 7vh, 72px) !important;
+  margin: 0 0 4px;
+}
 
 /* ── Navigation island ─────────────────────────────────────────────── */
 html:not([data-mobile="true"]) #app .topbar {
@@ -477,24 +482,38 @@ html:not([data-mobile="true"]) #app form.search .source-chip,
 html:not([data-mobile="true"]) #app form.search > .icon-button[type="submit"] { top: 28px; }
 html:not([data-mobile="true"]) #app form.search .native-search-control,
 html:not([data-mobile="true"]) #app form.search .lg-search { flex: 1 1 auto; width: 100%; }
+/* Search categories live inside the field, left of the source chip, while searching. */
 html:not([data-mobile="true"]) #app form.search .search-tabs {
   position: absolute;
-  top: 64px;
-  left: 14px;
-  z-index: 40;
+  top: 28px;
+  right: 196px;
+  translate: 0 -50%;
+  z-index: 3;
   display: flex;
-  gap: 4px;
+  gap: 2px;
   margin: 0;
-  padding: 6px;
-  border-radius: 22px;
-  background: var(--nt-island);
-  border: 1px solid var(--nt-island-border);
-  box-shadow: var(--nt-shadow);
+  padding: 3px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--nt-fg) 7%, transparent);
+  border: 0;
+  box-shadow: none;
 }
-html:not([data-mobile="true"])[data-shell="lens"] #app form.search .search-tabs {
-  background: rgba(12, 28, 66, 0.86);
-  backdrop-filter: blur(20px) saturate(1.4);
+html:not([data-mobile="true"]) #app form.search .search-tabs button {
+  height: 26px;
+  min-height: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: var(--nt-muted);
+  font-size: 12px;
+  box-shadow: none;
 }
+html:not([data-mobile="true"]) #app form.search .search-tabs button:is(.on, [aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--nt-accent) 18%, transparent);
+  color: var(--nt-fg);
+}
+html:not([data-mobile="true"]) #app form.search.search-active .search-input { padding-right: 430px; }
 html:not([data-mobile="true"]) #app form.search .search-tabs[hidden] { display: none; }
 /* Native option lists follow the shell instead of inheriting dark-on-dark. */
 html:not([data-mobile="true"]) #app .source-chip .source-select option,
@@ -509,3 +528,19 @@ html:not([data-mobile="true"]) #app .dock-shell .dock-seek { height: 26px !impor
 html:not([data-mobile="true"])[data-shell="lattice"] #app .dock-shell .native-point-progress { height: 26px !important; }
 html:not([data-mobile="true"]):not([data-view="playing"]) #app :is(.browse-sheet, .proof-host) { bottom: 128px !important; }
 html:not([data-mobile="true"]) #app .home-grid:not([hidden]) { padding-bottom: 130px !important; }
+html:not([data-mobile="true"]) #app .nt-issue-text > .home-wordmark { flex: none !important; width: min(300px, 70%) !important; }
+html:not([data-mobile="true"]) #app form.search .search-tabs button { white-space: nowrap; width: auto !important; min-width: 0; flex: none; }
+html:not([data-mobile="true"]) #app form.search { container: tide-search / inline-size; }
+@container tide-search (max-width: 620px) {
+  #app form.search .search-tabs {
+    top: 66px !important;
+    right: auto !important;
+    left: 12px;
+    translate: none !important;
+    padding: 5px !important;
+    background: var(--nt-island) !important;
+    border: 1px solid var(--nt-island-border) !important;
+    box-shadow: var(--nt-shadow) !important;
+  }
+  #app form.search.search-active .search-input { padding-right: 136px !important; }
+}

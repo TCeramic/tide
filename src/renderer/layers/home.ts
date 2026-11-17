@@ -53,7 +53,11 @@ export function mountHome(root: HTMLElement, hooks: HomeHooks): {
   playTide.textContent = "播放今日潮汐";
   playTide.addEventListener("click", (event) => { event.stopPropagation(); hooks.onPlayTide(); });
   issueActions.append(playTide);
-  issueText.append(kicker, headline, issueNote, issueActions);
+  // Layout slot for the shell's live TIDE mark (Lattice dot set / Lens liquid metal).
+  const wordmark = document.createElement("span");
+  wordmark.className = "home-wordmark";
+  wordmark.setAttribute("aria-hidden", "true");
+  issueText.append(wordmark, kicker, headline, issueNote, issueActions);
 
   const discover = document.createElement("figure");
   discover.className = "nt-discover nt-issue-cover";
