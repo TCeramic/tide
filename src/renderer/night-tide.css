@@ -423,3 +423,36 @@ html:not([data-mobile="true"]) #app .nt-issue { grid-template-columns: minmax(0,
 /* Lens light renders the island glass bright; its icons switch to ink. */
 html:not([data-mobile="true"])[data-shell="lens"][data-color-mode="light"] #app .tide-nav { --nt-fg: #10203C; --nt-muted: #3A4E70; --nt-accent: #1D4FC4; --nt-line-strong: rgba(16, 32, 60, 0.22); }
 html:not([data-mobile="true"])[data-shell="lens"][data-color-mode="light"] #app .tide-brand { color: #10203C; }
+
+/* ── Player options: one menu for stage and lyric content, hidden until the pointer nears it ── */
+html:not([data-mobile="true"]) #lyrics .lyric-view-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 8px 10px;
+  color: var(--tide-muted, var(--nt-muted));
+  font-size: 12px;
+}
+html:not([data-mobile="true"]) #lyrics .lyric-view-picker select {
+  min-width: 140px;
+  min-height: 32px;
+  padding: 4px 28px 4px 10px;
+  color: var(--tide-fg, var(--nt-fg));
+  font: inherit;
+  border: 1px solid color-mix(in srgb, var(--tide-fg, #fff) 16%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--tide-bg, #000) 82%, transparent);
+}
+html:not([data-mobile="true"]) #lyrics .lyric-list .lyric-roma { letter-spacing: 0.04em; opacity: 0.72; }
+html:not([data-mobile="true"]) #lyrics .lyric-options-trigger {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+html:not([data-mobile="true"]) #lyrics .lyric-options-trigger::before {
+  content: "";
+  position: absolute;
+  inset: -36px -36px -60px -110px;
+}
+html:not([data-mobile="true"]) #lyrics .lyric-options-trigger:is(:hover, :focus-visible, [aria-expanded="true"]),
+html:not([data-mobile="true"]) #lyrics .lyrics-reading:has(.lyric-options-panel:not([hidden])) .lyric-options-trigger { opacity: 1; }

@@ -13,7 +13,19 @@ import { readAudioClock, onAudioClockChange } from "../audio-clock";
 import { onShellView, toggleNowPlaying } from "../view";
 import { mountLyricStage, type LyricStageHandle, type LyricStagePack, type LyricStageState, type LyricStageTheme } from "../lyric-stage";
 
-type LyricView = "both" | "original" | "translation" | "romaji";
+type LyricView = "both" | "original" | "translation" | "romaji" | "orig-roma" | "orig-roma-trans" | "roma-trans";
+type LyricLayer = "original" | "romaji" | "translation";
+/** Every combination of the three layers. The first layer is the large line; the rest sit under it. */
+const LYRIC_VIEWS: readonly (readonly [LyricView, string, readonly LyricLayer[]])[] = [
+  ["both", "原文 + 翻译", ["original", "translation"]],
+  ["orig-roma", "原文 + 音译", ["original", "romaji"]],
+  ["orig-roma-trans", "原文 + 音译 + 翻译", ["original", "romaji", "translation"]],
+  ["roma-trans", "音译 + 翻译", ["romaji", "translation"]],
+  ["original", "仅原文", ["original"]],
+  ["translation", "仅翻译", ["translation"]],
+  ["romaji", "仅音译", ["romaji"]],
+];
+const layersOf = (view: LyricView): readonly LyricLayer[] => LYRIC_VIEWS.find((entry) => entry[0] === view)?.[2] ?? ["original", "translation"];
 
 /** Full lyric text. Default is original stacked with translation. */
 export function mountLyrics(root: HTMLElement): {
@@ -45,13 +57,18 @@ export function mountLyrics(root: HTMLElement): {
   const sourceNote = document.createElement("p"); sourceNote.className = "lyrics-source";
   const reading = document.createElement("div"); reading.className = "lyrics-reading";
 
-  const tools = document.createElement("div");
-  tools.className = "lyric-tools";
-  const both = viewButton("双语");
-  const original = viewButton("原文");
-  const translation = viewButton("翻译");
-  const romaji = viewButton("罗马音");
-  tools.append(both, original, translation, romaji);
+  const tools = document.createElement("label");
+  tools.className = "lyric-tools lyric-view-picker";
+  tools.textContent = "歌词内容";
+  const viewPicker = document.createElement("select");
+  viewPicker.setAttribute("aria-label", "歌词内容");
+  for (const [value, label] of LYRIC_VIEWS) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    viewPicker.append(option);
+  }
+  tools.append(viewPicker);
 
   const offsetMenu = document.createElement("div");
   offsetMenu.className = "lyric-offset-menu";
@@ -176,20 +193,15 @@ export function mountLyrics(root: HTMLElement): {
     projectedStageOriginal = bundles.original;
     projectedStageTranslation = bundles.translation;
     projectedStageRomaji = bundles.romaji;
-    switch (view) {
-      case "both":
-        projectedStageLyrics = { yrc: bundles.yrc, original: bundles.original, translation: bundles.translation, romanization: bundles.romaji };
-        break;
-      case "original":
-        projectedStageLyrics = { yrc: bundles.yrc, original: bundles.original, translation: emptyLyrics, romanization: emptyLyrics };
-        break;
-      case "translation":
-        projectedStageLyrics = { yrc: emptyYrc, original: bundles.translation, translation: emptyLyrics, romanization: emptyLyrics };
-        break;
-      case "romaji":
-        projectedStageLyrics = { yrc: emptyYrc, original: bundles.romaji, translation: emptyLyrics, romanization: emptyLyrics };
-        break;
-    }
+    const layers = layersOf(view);
+    const bundleOf = (layer: LyricLayer) => layer === "original" ? bundles.original : layer === "romaji" ? bundles.romaji : bundles.translation;
+    const primary = layers[0]!;
+    projectedStageLyrics = {
+      yrc: primary === "original" ? bundles.yrc : emptyYrc,
+      original: bundleOf(primary),
+      translation: layers.includes("translation") && primary !== "translation" ? bundles.translation : emptyLyrics,
+      romanization: layers.includes("romaji") && primary !== "romaji" ? bundles.romaji : emptyLyrics,
+    };
     return projectedStageLyrics;
   };
   const hasStageLyrics = () => {
@@ -379,18 +391,13 @@ export function mountLyrics(root: HTMLElement): {
   };
   const segment=(event:Event)=>{const result=(event as CustomEvent<import("../../core/ai-assist").AiResult>).detail;if(result.task!=="segment")return;const rows=bundles.yrc.length?bundles.yrc.map(row=>({timeMs:row.timeMs,text:row.text})):bundles.original;bundles.yrc=segmentLyricLines(rows,result.segments,bundles.yrc);invalidateCueCache();renderLines();syncStage();publishCurrentLyric();publishDesk();};
   window.addEventListener("tide:segments",segment);
-  const usingYrc = (): boolean => (view === "both" || view === "original") && bundles.yrc.length > 0;
+  const usingYrc = (): boolean => layersOf(view)[0] === "original" && bundles.yrc.length > 0;
+  const layerRows = (layer: LyricLayer): LyricLine[] => layer === "original" ? bundles.original : layer === "romaji" ? bundles.romaji : bundles.translation;
 
   let cachedRows: LyricLine[] | null = null;
   const computeRows = (): LyricLine[] => {
     if (usingYrc()) return bundles.yrc.map((row) => ({ timeMs: row.timeMs, text: row.text }));
-    if (view === "both") {
-      return pairLyrics(bundles.original, bundles.translation).map((row) => ({
-        timeMs: row.timeMs,
-        text: row.original,
-      }));
-    }
-    return bundles[view];
+    return layerRows(layersOf(view)[0]!);
   };
 
   const timedRows = () => cachedRows ??= computeRows();
@@ -495,25 +502,35 @@ export function mountLyrics(root: HTMLElement): {
     linesDirty = false;
     active = -1;
     list.replaceChildren();
-    both.setAttribute("aria-pressed", view === "both" ? "true" : "false");
-    original.setAttribute("aria-pressed", view === "original" ? "true" : "false");
-    translation.setAttribute("aria-pressed", view === "translation" ? "true" : "false");
-    romaji.setAttribute("aria-pressed", view === "romaji" ? "true" : "false");
+    viewPicker.value = view;
+    const layers = layersOf(view);
+    const extras = layers.slice(1);
     const lines = timedRows();
     if (lines.length === 0) {
-      line.textContent = view === "translation"
+      line.textContent = layers[0] === "translation"
         ? "这首没有翻译"
-        : view === "romaji"
-          ? "这首没有罗马音"
+        : layers[0] === "romaji"
+          ? "这首没有音译"
           : shownId ? "这首没有歌词" : "播放开始后，歌词会在这里展开。";
       return;
     }
     line.textContent = "";
-    if (view === "both" || (view === "original" && usingYrc())) {
+    // Lines under the large one: each extra layer is matched to it by time.
+    const appendExtras = (item: HTMLElement, source: readonly LyricLine[], index: number) => {
+      for (const layer of extras) {
+        const text = pairLyrics([source[index]!], layerRows(layer))[0]?.translation ?? "";
+        if (!text) continue;
+        const extra = document.createElement("span");
+        extra.className = layer === "romaji" ? "lyric-trans lyric-roma" : "lyric-trans";
+        extra.textContent = text;
+        item.append(extra);
+      }
+    };
+    if (layers[0] === "original" && (extras.length > 0 || usingYrc())) {
       const source = usingYrc()
         ? bundles.yrc.map((row) => ({ timeMs: row.timeMs, text: row.text }))
         : bundles.original;
-      const paired = pairLyrics(source, view === "original" ? [] : bundles.translation);
+      const paired = pairLyrics(source, []);
       paired.forEach((row, index) => {
         const item = document.createElement("li");
         const origin = document.createElement("span");
@@ -540,20 +557,22 @@ export function mountLyrics(root: HTMLElement): {
         } else origin.append(run, mask);
         if (words.length > 0) origin.dataset.widths = words.map((word) => String(measureWord(word.text))).join(",");
         item.append(origin);
-        if (row.translation.length > 0) {
-          const trans = document.createElement("span");
-          trans.className = "lyric-trans";
-          trans.textContent = row.translation;
-          item.append(trans);
-        }
+        appendExtras(item, source, index);
         list.append(item);
       });
     } else {
-      for (const row of lines) {
+      lines.forEach((row, index) => {
         const item = document.createElement("li");
-        item.textContent = row.text;
+        if (extras.length === 0) item.textContent = row.text;
+        else {
+          const main = document.createElement("span");
+          main.className = "lyric-origin";
+          main.textContent = row.text;
+          item.append(main);
+          appendExtras(item, lines, index);
+        }
         list.append(item);
-      }
+      });
     }
     for (const [index, item] of Array.from(list.children).entries()) {
       if (!(item instanceof HTMLElement)) continue;
@@ -589,10 +608,7 @@ export function mountLyrics(root: HTMLElement): {
     renderLines();showOptions(false);
   };
 
-  both.addEventListener("click", () => choose("both"));
-  original.addEventListener("click", () => choose("original"));
-  translation.addEventListener("click", () => choose("translation"));
-  romaji.addEventListener("click", () => choose("romaji"));
+  viewPicker.addEventListener("change", () => choose(viewPicker.value as LyricView));
   earlier.addEventListener("click", () => {
     offsetMs = nextLyricOffset(offsetMs, -1);
     showOffset();
