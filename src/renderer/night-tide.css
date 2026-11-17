@@ -558,3 +558,112 @@ html:not([data-mobile="true"]) #app form.search { container: tide-search / inlin
 }
 #tide-splash.is-leaving { opacity: 0; }
 #tide-splash .tide-splash-clip { width: min(78vw, 960px); height: auto; }
+
+/* ── List pages: playlists, search, footprint — straight on the background ── */
+html:not([data-mobile="true"]):not([data-view="playing"]) #app .browse-sheet:not([hidden]) {
+  position: absolute !important;
+  top: 112px !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: auto !important;
+  max-width: none !important;
+  margin: 0 !important;
+  transform: none !important;
+  padding: 20px max(56px, calc((100% - 1320px) / 2)) 40px !important;
+  background: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: var(--nt-fg);
+  overflow-y: auto !important;
+}
+html:not([data-mobile="true"]) #app .browse-sheet > .lg-canvas { display: none !important; }
+html:not([data-mobile="true"]) #app .browse-sheet .view-bar { gap: 10px; color: var(--nt-muted); font-size: 13px; }
+html:not([data-mobile="true"]) #app .browse-sheet .text-button {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  border: 1px solid var(--nt-line-strong);
+  background: transparent;
+  color: var(--nt-fg);
+  font-size: 13px;
+}
+html:not([data-mobile="true"]) #app .browse-sheet .playlist-hero {
+  display: flex;
+  align-items: flex-end;
+  gap: 32px;
+  min-height: 0;
+  margin: 18px 0 8px;
+}
+html:not([data-mobile="true"]) #app .browse-sheet .playlist-detail-art {
+  width: clamp(140px, 15vw, 220px) !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--nt-cover-radius);
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+html:not([data-mobile="true"]) #app .browse-sheet .playlist-hero h2 {
+  margin: 0 0 6px;
+  font-family: var(--nt-serif);
+  font-weight: 900;
+  font-size: clamp(36px, 4.6vw, 72px);
+  line-height: 1.02;
+  color: var(--nt-fg);
+}
+html:not([data-mobile="true"]) #app .browse-sheet .library-note { color: var(--nt-muted); font-size: 13px; letter-spacing: 0.04em; }
+html:not([data-mobile="true"]) #app .browse-sheet ul.hits { counter-reset: tide-hit; padding: 0; margin: 8px 0 0; }
+html:not([data-mobile="true"]) #app .browse-sheet li.hit-start { margin: 6px 0 14px; }
+html:not([data-mobile="true"]) #app .browse-sheet li.hit-start .text-button {
+  height: 44px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--nt-accent);
+  color: var(--nt-on-accent);
+  font-size: 15px;
+  font-weight: 700;
+}
+html:not([data-mobile="true"]) #app .browse-sheet li.hit-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 0;
+  padding: 8px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--nt-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+html:not([data-mobile="true"]) #app .browse-sheet li.hit-row::before {
+  counter-increment: tide-hit;
+  content: counter(tide-hit, decimal-leading-zero);
+  flex: none;
+  width: 30px;
+  font-family: var(--nt-dot);
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--nt-muted);
+}
+html:not([data-mobile="true"]) #app .browse-sheet li.hit-row:hover { background: color-mix(in srgb, var(--nt-fg) 5%, transparent); }
+html:not([data-mobile="true"]) #app .browse-sheet .hit-cover { width: 44px !important; height: 44px !important; border-radius: calc(var(--nt-cover-radius) * 0.6); overflow: hidden; }
+html:not([data-mobile="true"]) #app .browse-sheet button.hit { min-height: 0; padding: 4px 0; background: none; }
+html:not([data-mobile="true"]) #app .browse-sheet .hit-title { font-size: 15px; font-weight: 500; color: var(--nt-fg); }
+html:not([data-mobile="true"]) #app .browse-sheet .hit-meta { font-size: 13px; color: var(--nt-muted); }
+html:not([data-mobile="true"]) #app .browse-sheet li.hit-row .icon-button {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  background: transparent;
+  color: var(--nt-muted);
+  box-shadow: none;
+}
+html:not([data-mobile="true"]) #app .browse-sheet li.hit-row .icon-button:hover { color: var(--nt-fg); background: color-mix(in srgb, var(--nt-fg) 8%, transparent); }
+html:not([data-mobile="true"]) #app .browse-sheet li.hit-row.is-current .hit-title,
+html:not([data-mobile="true"]) #app .browse-sheet li.hit-row[aria-current="true"] .hit-title { color: var(--nt-accent); }
+html:not([data-mobile="true"]) #app .browse-sheet :is(ul.hits, .hits, .session-history-list) { background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; }
+html:not([data-mobile="true"])[data-shell="lattice"] #app .browse-sheet li.hit-row { background: transparent !important; }
+html:not([data-mobile="true"])[data-shell="lattice"] #app .browse-sheet li.hit-row:hover { background: color-mix(in srgb, var(--nt-fg) 5%, transparent) !important; }
