@@ -544,3 +544,17 @@ html:not([data-mobile="true"]) #app form.search { container: tide-search / inlin
   }
   #app form.search.search-active .search-input { padding-right: 136px !important; }
 }
+
+/* ── Startup animation overlay ─────────────────────────────────────── */
+#tide-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: grid;
+  place-items: center;
+  background: #06112E;
+  transition: opacity 0.45s ease;
+  pointer-events: none;
+}
+#tide-splash.is-leaving { opacity: 0; }
+#tide-splash .tide-splash-clip { width: min(78vw, 960px); height: auto; }

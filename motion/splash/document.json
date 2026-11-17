@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "projectType": "standard",
+  "revision": 0,
+  "settings": {
+    "width": 1280,
+    "height": 720,
+    "duration": 2,
+    "fps": 30
+  },
+  "audio": [],
+  "title": "splash"
+}

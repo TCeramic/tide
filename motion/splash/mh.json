@@ -1,0 +1,10 @@
+{
+  "version": 3,
+  "projectType": "standard",
+  "runtimeVersion": 1,
+  "entry": "src/scene.js",
+  "width": 1280,
+  "height": 720,
+  "duration": 2,
+  "fps": 30
+}

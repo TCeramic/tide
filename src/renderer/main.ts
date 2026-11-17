@@ -16,6 +16,9 @@ import { updateCoverTheme, setCustomPalette } from "./generated-theme";
 import { applyLike } from "./liked";
 import { Maximize2, PictureInPicture2 } from "lucide";
 import { iconButton,ICON_SIZE } from "./icons";
+import { mountSplash } from "./splash";
+
+mountSplash();
 
 declare global {
   interface Window {
@@ -148,7 +151,8 @@ async function applyAppearance(appearance:Appearance):Promise<void>{
  const mode=(a:Appearance)=>a.shell==="lattice"?a.latticeMode??"dark":a.lensMode??"light";
  const changed=prior&&(prior.shell!==appearance.shell||mode(prior)!==mode(appearance));
  clearThemeReveal();
- if(!changed||appearance.performance==="smooth"||!appearance.motion||!isRenderingActive()||matchMedia('(prefers-reduced-motion: reduce)').matches){commitAppearance(appearance);nativeShell.ready();return;}
+ // The first saved appearance replaces the built-in default behind the startup splash; no reveal.
+ if(!changed||document.getElementById("tide-splash")||appearance.performance==="smooth"||!appearance.motion||!isRenderingActive()||matchMedia('(prefers-reduced-motion: reduce)').matches){commitAppearance(appearance);nativeShell.ready();return;}
  const stageFrame = await lyricsLayer.captureStageFrame();
  if(generation!==appearanceGeneration)return;
  const preview=document.createElement('iframe');preview.className='theme-reveal-frame';preview.title='主题切换';preview.setAttribute('aria-hidden','true');preview.tabIndex=-1;preview.style.maskImage='radial-gradient(circle at 0px 0px, #000 0px, transparent 1px)' ;
