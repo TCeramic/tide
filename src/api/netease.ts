@@ -133,7 +133,11 @@ export interface CatalogPage {
   albums: AlbumSummary[];
 }
 
-export function createNeteaseClient(module: NcmModule = loadNeteaseModule()): NeteaseClient {
+export function createNeteaseClient(injected?: NcmModule): NeteaseClient {
+  const module = injected ?? loadNeteaseModule();
+  // The api-enhanced fork signs playback-URL requests with a key its own server fetches at
+  // startup. Used as a library that step has to run here; injected test doubles skip it.
+  const ready = injected ? Promise.resolve() : bootstrapNetease();
   const covers = new Map<string, string>();
   const hydrateCovers = async (hits: SearchHit[], cookie: string | null): Promise<SearchHit[]> => {
     for (const hit of hits) if (hit.cover) covers.set(hit.id, hit.cover);
@@ -182,7 +186,20 @@ export function createNeteaseClient(module: NcmModule = loadNeteaseModule()): Ne
       return hydrateCovers(readSearch(await module.cloudsearch(withCookie({ keywords, type: 1, limit: 20 }, cookie))), cookie);
     },
     async songUrl(id, cookie, level) {
-      return readSongUrl(await module.song_url_v1(withCookie({ id, level }, cookie)));
+      await ready;
+      let primary: SongMedia | null = null;
+      try {
+        primary = readSongUrl(await module.song_url_v1(withCookie({ id, level }, cookie)));
+        if (primary.url || primary.signedOut) return primary;
+      } catch { /* Fall back to the older endpoint below. */ }
+      // The legacy endpoint needs no extra key, so playback keeps working if the new one fails.
+      try {
+        const legacy = readSongUrl(await module.song_url(withCookie({ id, br: LEGACY_BITRATE[level] ?? 320000 }, cookie)));
+        if (legacy.url || legacy.signedOut) return legacy;
+      } catch (error) {
+        if (!primary) throw error;
+      }
+      return primary ?? { url: null, signedOut: false };
     },
     async playlistTracks(id, cookie, offset = 0) {
       try {
@@ -724,6 +741,23 @@ export function isHttpUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+const LEGACY_BITRATE: Record<string, number> = { standard: 128000, exhigh: 320000, lossless: 999000, hires: 1999000 };
+
+let bootstrap: Promise<void> | null = null;
+/** Runs the fork's anonymous-token and signing-key setup once; never longer than 10 s. */
+function bootstrapNetease(): Promise<void> {
+  bootstrap ??= (async () => {
+    try {
+      const entry = process.argv[1];
+      if (!entry) return;
+      const require = createRequire(path.join(path.dirname(entry), "..", "..", "package.json"));
+      const generate = require("@neteasecloudmusicapienhanced/api/generateConfig") as () => Promise<void>;
+      await Promise.race([generate(), new Promise((resolve) => setTimeout(resolve, 10_000))]);
+    } catch { /* Playback falls back to the legacy endpoint. */ }
+  })();
+  return bootstrap;
 }
 
 function loadNeteaseModule(): NcmModule {

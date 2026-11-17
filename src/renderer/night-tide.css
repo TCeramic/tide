@@ -456,3 +456,56 @@ html:not([data-mobile="true"]) #lyrics .lyric-options-trigger::before {
 }
 html:not([data-mobile="true"]) #lyrics .lyric-options-trigger:is(:hover, :focus-visible, [aria-expanded="true"]),
 html:not([data-mobile="true"]) #lyrics .lyrics-reading:has(.lyric-options-panel:not([hidden])) .lyric-options-trigger { opacity: 1; }
+
+/* ── Fixes: expanded navigation, search parts, room for the pinned dock ── */
+html:not([data-mobile="true"]) #app .tide-nav .tide-nav-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+}
+html:not([data-mobile="true"]) #app .tide-nav[data-expanded="true"] .tide-nav-item {
+  width: auto;
+  padding: 0 12px 0 10px;
+  white-space: nowrap;
+}
+html:not([data-mobile="true"]) #app .tide-nav[data-expanded="true"] .tide-nav-label { position: static; display: inline; font-size: 13px; }
+html:not([data-mobile="true"]) #app .tide-nav[data-expanded="true"] .tide-nav-item[aria-current="page"] { color: var(--nt-accent); }
+/* Chip and submit button sit in the 56px field, not the whole form (the tabs drop below it). */
+html:not([data-mobile="true"]) #app form.search .source-chip,
+html:not([data-mobile="true"]) #app form.search > .icon-button[type="submit"] { top: 28px; }
+html:not([data-mobile="true"]) #app form.search .native-search-control,
+html:not([data-mobile="true"]) #app form.search .lg-search { flex: 1 1 auto; width: 100%; }
+html:not([data-mobile="true"]) #app form.search .search-tabs {
+  position: absolute;
+  top: 64px;
+  left: 14px;
+  z-index: 40;
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 6px;
+  border-radius: 22px;
+  background: var(--nt-island);
+  border: 1px solid var(--nt-island-border);
+  box-shadow: var(--nt-shadow);
+}
+html:not([data-mobile="true"])[data-shell="lens"] #app form.search .search-tabs {
+  background: rgba(12, 28, 66, 0.86);
+  backdrop-filter: blur(20px) saturate(1.4);
+}
+html:not([data-mobile="true"]) #app form.search .search-tabs[hidden] { display: none; }
+/* Native option lists follow the shell instead of inheriting dark-on-dark. */
+html:not([data-mobile="true"]) #app .source-chip .source-select option,
+html:not([data-mobile="true"]) #lyrics select option { color: #ECE7DD; background: #15171B; }
+html:not([data-mobile="true"])[data-color-mode="light"][data-shell="lattice"] #app .source-chip .source-select option,
+html:not([data-mobile="true"])[data-color-mode="light"][data-shell="lattice"] #lyrics select option { color: #141414; background: #F7F4EE; }
+/* Lists end above the pinned dock instead of running under it. */
+html:not([data-mobile="true"]):not([data-view="playing"]) #app :is(.browse-sheet, .proof-host) { bottom: 158px !important; }
+/* A compact dock: controls row plus a slim seek row. */
+html:not([data-mobile="true"]) #app .dock-shell .transport { min-height: 0 !important; padding: 8px 20px 6px !important; }
+html:not([data-mobile="true"]) #app .dock-shell .dock-seek { height: 26px !important; margin-top: 0 !important; }
+html:not([data-mobile="true"])[data-shell="lattice"] #app .dock-shell .native-point-progress { height: 26px !important; }
+html:not([data-mobile="true"]):not([data-view="playing"]) #app :is(.browse-sheet, .proof-host) { bottom: 128px !important; }
+html:not([data-mobile="true"]) #app .home-grid:not([hidden]) { padding-bottom: 130px !important; }
