@@ -4,7 +4,7 @@ import { createGlassSystem } from "./vendor/design-systems/lens/lab/design-syste
 /** One upstream optical stage. Scrollable portals and text stay in ordinary DOM. */
 export function mountLensShell(root, portals, artwork) {
   const surfaces = new Set();
-  const selector = ".home-card,.home-section,.browse-sheet,.search-page,.transport,.topbar,.risk,.corner-panel,.queue-col,.proof-host,.playlist-editor,.window-close-menu,.track-context-menu";
+  const selector = ".home-card,.browse-sheet,.search-page,.transport,.tide-nav,.risk,.corner-panel,.queue-col,.proof-host,.playlist-editor,.window-close-menu,.track-context-menu";
   let dead = false, frame = 0, appearance;
   const system = createGlassSystem(root, { material:"thick", scene:"aurora", artwork, motion:false, audio:{},
     onFallback: () => { root.dataset.nativeFallback = "lens"; },

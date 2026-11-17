@@ -191,12 +191,17 @@ export function mountChrome(root: HTMLElement): {
   const dock=document.createElement("div");dock.className="dock-shell";dock.append(transport);
   const zone=document.createElement("div");zone.className="dock-trigger";zone.setAttribute("aria-label","显示播放栏");root.append(dock,zone);
   const abort=new AbortController();let hideTimer=0;
-  const showDock=()=>{clearTimeout(hideTimer);document.documentElement.dataset.dockVisible="true";};
-  const hideDock=()=>{clearTimeout(hideTimer);hideTimer=window.setTimeout(()=>{if(!dock.matches(":hover")&&!zone.matches(":hover")&&!dock.querySelector(":focus-visible"))document.documentElement.dataset.dockVisible="false";},260);};
+  const html=document.documentElement;
+  // Browsing pages keep the dock pinned; the now-playing view is immersive and hides it.
+  const immersive=()=>html.dataset.view==="playing";
+  const conceal=()=>{html.dataset.dockVisible=immersive()?"false":"true";};
+  const showDock=()=>{clearTimeout(hideTimer);html.dataset.dockVisible="true";};
+  const hideDock=()=>{clearTimeout(hideTimer);hideTimer=window.setTimeout(()=>{if(!dock.matches(":hover")&&!zone.matches(":hover")&&!dock.querySelector(":focus-visible"))conceal();},260);};
   for(const el of [zone,dock]){el.addEventListener("pointerenter",showDock,{signal:abort.signal});el.addEventListener("pointerleave",hideDock,{signal:abort.signal});}dock.addEventListener("focusin",showDock,{signal:abort.signal});dock.addEventListener("focusout",hideDock,{signal:abort.signal});
-  window.addEventListener("blur",()=>document.documentElement.dataset.dockVisible="false",{signal:abort.signal});
-  document.addEventListener("pointerdown",e=>{if(e.target instanceof Node&&!dock.contains(e.target)&&!zone.contains(e.target))document.documentElement.dataset.dockVisible="false";},{signal:abort.signal});
-  document.documentElement.dataset.dockVisible="false";const dockResize=new ResizeObserver(()=>dock.style.setProperty("--dock-shell-h",`${transport.getBoundingClientRect().height}px`));dockResize.observe(transport);
+  window.addEventListener("blur",conceal,{signal:abort.signal});
+  document.addEventListener("pointerdown",e=>{if(e.target instanceof Node&&!dock.contains(e.target)&&!zone.contains(e.target))conceal();},{signal:abort.signal});
+  const viewWatch=new MutationObserver(conceal);viewWatch.observe(html,{attributes:true,attributeFilter:["data-view"]});abort.signal.addEventListener("abort",()=>viewWatch.disconnect());
+  conceal();const dockResize=new ResizeObserver(()=>dock.style.setProperty("--dock-shell-h",`${transport.getBoundingClientRect().height}px`));dockResize.observe(transport);
 
 
   const setPlayback = (snapshot: PlaybackSnapshot) => {

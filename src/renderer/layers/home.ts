@@ -3,12 +3,13 @@ import type { Track } from "../../core/playback/types";
 import type { SessionHistoryEntry } from "../session-history";
 import { paintCover } from "../cover";
 import { installCoverHalftones } from "../cover-halftone";
-import { openNowPlaying } from "../view";
 
 export interface HomeHooks {
   onPlaylists: (playlistId?: string) => void;
   onDaily: () => void;
   onTide: () => void;
+  /** Start 今日潮汐 from its first song without opening the list. */
+  onPlayTide: () => void;
   onLocal: () => void;
   onProof: () => void;
   onFootprint: () => void;
@@ -29,162 +30,111 @@ export function mountHome(root: HTMLElement, hooks: HomeHooks): {
   grid.className = "home-grid home-layout desktop-scroll-surface";
   grid.setAttribute("aria-label", "主页");
 
+  // 今日潮汐 is the issue cover of the home page: date line, headline, a short note and one
+  // action, with the first song's cover beside it. Everything below is plain typography.
   const masthead = document.createElement("header");
-  masthead.className = "home-page-heading";
-  const wordmark = document.createElement("span");
-  wordmark.className = "home-wordmark";
-  // Reserve the original dynamic TIDE mark's layout anchor without duplicating its text.
-  wordmark.setAttribute("aria-hidden", "true");
-  const intro = document.createElement("p");
-  intro.className = "home-intro";
-  intro.textContent = "潮汐，随音乐而动";
-  masthead.append(wordmark, intro);
+  masthead.className = "nt-page-heading nt-issue";
+  const issueText = document.createElement("div");
+  issueText.className = "nt-issue-text";
+  const kicker = document.createElement("p");
+  kicker.className = "nt-issue-kicker";
+  kicker.textContent = issueLine(new Date());
+  const headline = document.createElement("h1");
+  headline.className = "nt-issue-title";
+  headline.textContent = "今日潮汐";
+  const issueNote = document.createElement("p");
+  issueNote.className = "nt-issue-note";
+  issueNote.textContent = "按你最近常听的歌，每天早上 6 点换一批还没听过的新歌。";
+  const issueActions = document.createElement("div");
+  issueActions.className = "nt-issue-actions";
+  const playTide = document.createElement("button");
+  playTide.type = "button";
+  playTide.className = "nt-issue-play";
+  playTide.textContent = "播放今日潮汐";
+  playTide.addEventListener("click", (event) => { event.stopPropagation(); hooks.onPlayTide(); });
+  issueActions.append(playTide);
+  issueText.append(kicker, headline, issueNote, issueActions);
 
-  const hero = section("home-listening", "此刻正在播放");
-  hero.classList.add("home-hero");
-  const heroArt = document.createElement("span");
-  heroArt.className = "home-hero-art home-cover cover-slot";
-  paintCover(heroArt, undefined);
-  const heroMeta = document.createElement("div");
-  heroMeta.className = "home-hero-meta";
-  const trackName = document.createElement("h1");
-  trackName.className = "home-current-title";
-  trackName.textContent = "当前没有播放的曲目";
-  const trackArtist = document.createElement("p");
-  trackArtist.className = "home-current-artist";
-  trackArtist.textContent = "选择一首歌，开始你的潮汐";
-  const lyricPeek = document.createElement("div");
-  lyricPeek.className = "home-current-lyric";
-  lyricPeek.hidden = true;
-  const lyricOrigin = document.createElement("p");
-  lyricOrigin.className = "home-lyric-origin";
-  const lyricTranslation = document.createElement("p");
-  lyricTranslation.className = "home-lyric-translation";
-  lyricPeek.append(lyricOrigin, lyricTranslation);
-  heroMeta.append(trackName, trackArtist, lyricPeek);
-  hero.append(heroArt, heroMeta);
-  clickable(hero, openNowPlaying, "打开当前歌曲播放页");
-
-  const discover = section("home-discover", "发现音乐");
+  const discover = document.createElement("figure");
+  discover.className = "nt-discover nt-issue-cover";
+  discover.dataset.homeSection = "discover";
   const discoverArt = document.createElement("span");
-  discoverArt.className = "home-discover-art cover-slot";
+  discoverArt.className = "nt-discover-art cover-slot";
   paintCover(discoverArt, undefined);
-  const discoverMeta = document.createElement("div");
-  discoverMeta.className = "home-discover-meta";
-  const discoverTitle = document.createElement("h3");
-  discoverTitle.className = "home-discover-title";
+  const discoverMeta = document.createElement("figcaption");
+  discoverMeta.className = "nt-discover-meta";
+  const discoverTitle = document.createElement("span");
+  discoverTitle.className = "nt-discover-title";
   discoverTitle.textContent = "今日潮汐";
-  const discoverArtist = document.createElement("p");
-  discoverArtist.className = "home-discover-artist";
-  const discoverNote = document.createElement("p");
-  discoverNote.className = "home-section-note";
-  discoverMeta.append(discoverTitle, discoverArtist, discoverNote);
-  discover.append(discoverMeta, discoverArt);
-  clickable(discover, hooks.onTide, "打开今日潮汐推荐列表");
+  const discoverNote = document.createElement("span");
+  discoverNote.className = "nt-section-note";
+  discoverMeta.append(discoverTitle, discoverNote);
+  discover.append(discoverArt, discoverMeta);
+  clickable(discover, hooks.onTide, "打开今日潮汐列表");
+  masthead.append(issueText, discover);
 
-  const recent = section("home-recent", "最近播放");
+  const recent = section("nt-recent", "继续聆听");
+  const recentAll = document.createElement("button");
+  recentAll.type = "button";
+  recentAll.className = "nt-section-link";
+  recentAll.textContent = "全部足迹";
+  recentAll.addEventListener("click", () => hooks.onFootprint());
+  recent.querySelector(".nt-section-head")!.append(recentAll);
   const recentList = document.createElement("ol");
-  recentList.className = "home-recent-list";
-  const recentEmpty = empty("听过的歌曲会保留在这里，下次打开也能继续发现。");
+  recentList.className = "nt-recent-list";
+  const recentEmpty = empty("听过的歌曲会保留在这里，下次打开也能继续。");
   recent.append(recentList, recentEmpty);
 
-  const library = section("home-library", "你的音乐库");
+  const library = section("nt-library", "你的歌单");
+  const libraryAll = document.createElement("button");
+  libraryAll.type = "button";
+  libraryAll.className = "nt-section-link";
+  libraryAll.textContent = "音乐库";
+  libraryAll.addEventListener("click", () => hooks.onPlaylists());
+  library.querySelector(".nt-section-head")!.append(libraryAll);
   const libraryStrip = document.createElement("div");
-  libraryStrip.className = "home-playlist-strip";
+  libraryStrip.className = "nt-playlist-strip";
   const libraryEmpty = empty("登录后显示云端歌单；本地音乐可直接添加。");
   library.append(libraryStrip, libraryEmpty);
-  clickable(library, () => hooks.onPlaylists(), "打开音乐库");
 
-  const proof = section("home-proof", "音乐脉络");
-  const proofTree = document.createElement("div");
-  proofTree.className = "home-proof-tree";
-  // The home card is a small proof-tree signature, not a live view of the queue;
-  // clicking it opens the full proof view where the real graph is drawn.
-  const renderProof = () => {
-    const ns = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(ns, "svg");
-    svg.setAttribute("viewBox", "0 0 250 180");
-    svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", "音乐脉络示意图，点击查看完整证明树");
-    const edge = (x1: number, y1: number, x2: number, y2: number) => {
-      const path = document.createElementNS(ns, "path");
-      path.setAttribute("d", `M${x1} ${y1} C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}`);
-      path.setAttribute("class", "home-proof-graph-edge");
-      svg.append(path);
-    };
-    const dot = (x: number, y: number, radius: number, kind: string) => {
-      const circle = document.createElementNS(ns, "circle");
-      circle.setAttribute("cx", String(x));
-      circle.setAttribute("cy", String(y));
-      circle.setAttribute("r", String(radius));
-      circle.setAttribute("class", `home-proof-dot ${kind}`);
-      svg.append(circle);
-    };
-    const branches = [[36, 150], [90, 140], [144, 150]];
-    dot(52, 90, 11, "root");
-    dot(52, 90, 4, "core");
-    for (const [x, y] of branches) {
-      edge(63, 90, x - 7, y);
-      dot(x, y, 7, "song");
-      edge(x + 7, y, x + 63, y);
-      dot(x + 70, y, 5, "leaf");
-      dot(x + 88, y - 16, 2.5, "spark");
-      dot(x + 92, y + 17, 2, "spark");
-    }
-    proofTree.replaceChildren(svg);
-  };
-  renderProof();
-  proof.append(proofTree);
-  clickable(proof, hooks.onProof, "查看音乐脉络证明树");
+  const columns = document.createElement("div");
+  columns.className = "nt-columns";
+  columns.append(recent, library);
 
-  grid.append(masthead, discover, hero, recent, proof, library);
+  grid.append(masthead, columns);
   root.append(grid);
-  const stopHalftones = installCoverHalftones(grid, ".home-hero-art, .home-discover-art, .home-proof-art, .home-recent-art, .home-playlist-art");
+  const stopHalftones = installCoverHalftones(grid, ".nt-discover-art, .nt-recent-art, .nt-playlist-art");
+  // The date line follows the 06:00 rollover without a reload.
+  const kickerTimer = window.setInterval(() => { kicker.textContent = issueLine(new Date()); }, 60_000);
 
-  const lyricEvent = (event: Event) => {
-    const cue = (event as CustomEvent<{ original?: string; translation?: string }>).detail;
-    const original = cue?.original?.trim() || "";
-    const translation = cue?.translation?.trim() || "";
-    lyricOrigin.textContent = original;
-    lyricTranslation.textContent = translation;
-    lyricTranslation.hidden = !translation;
-    lyricPeek.hidden = !original && !translation;
-  };
-  window.addEventListener("tide:lyric-current", lyricEvent);
-
+  let currentId = "";
   return {
     element: grid,
     setQueue(snapshot) {
+      // Now playing lives in the dock; the home page only marks the row that is playing.
       const track = snapshot.index >= 0 ? snapshot.queue[snapshot.index] : undefined;
-      const stateLabel = !track ? "开始聆听"
-        : snapshot.status === "playing" ? "正在播放"
-          : snapshot.status === "loading" ? "正在加载"
-            : snapshot.status === "error" ? "播放遇到问题" : "继续聆听";
-      hero.querySelector<HTMLElement>(".home-section-title")!.textContent = stateLabel;
-      trackName.textContent = track?.title ?? "当前没有播放的曲目";
-      trackArtist.textContent = track?.artist ?? "选择一首歌，开始你的潮汐";
-      if (heroArt.dataset.cover !== (track?.cover ?? "")) {
-        heroArt.dataset.cover = track?.cover ?? "";
-        paintCover(heroArt, track?.cover);
+      currentId = track?.id ?? "";
+      for (const row of Array.from(recentList.querySelectorAll<HTMLElement>(".nt-recent-item"))) {
+        row.classList.toggle("is-current", row.dataset.trackId === currentId);
       }
     },
     setSession(session, availablePlaylists = session?.playlists ?? []) {
       const signedIn = session?.state === "logged_in";
       const lists = availablePlaylists;
       libraryStrip.replaceChildren();
-      for (const playlist of lists.slice(0, 6)) {
+      for (const playlist of lists.slice(0, 8)) {
         const item = document.createElement("button");
         item.type = "button";
-        item.className = "home-playlist-item";
+        item.className = "nt-playlist-item";
         item.setAttribute("aria-label", `打开歌单 ${playlist.name}`);
         const art = document.createElement("span");
-        art.className = "home-playlist-art cover-slot";
+        art.className = "nt-playlist-art cover-slot";
         paintCover(art, playlist.cover, { lazy: true });
         const title = document.createElement("span");
-        title.className = "home-playlist-title";
+        title.className = "nt-playlist-title";
         title.textContent = playlist.name;
         const count = document.createElement("span");
-        count.className = "home-playlist-count";
+        count.className = "nt-playlist-count";
         count.textContent = `${playlist.trackCount} 首`;
         item.append(art, title, count);
         item.addEventListener("click", (event) => { event.stopPropagation(); hooks.onPlaylists(playlist.id); });
@@ -196,11 +146,12 @@ export function mountHome(root: HTMLElement, hooks: HomeHooks): {
       libraryEmpty.hidden = lists.length > 0;
     },
     setDiscover(count, note, first) {
-      discoverTitle.textContent = first?.title || "今日潮汐";
-      discoverArtist.textContent = first?.artist || "随音乐，一起探索";
-      discoverNote.textContent = count > 0
-        ? `${count} 首推荐 · 今日潮汐`
+      discoverTitle.textContent = first ? `${first.title} · ${first.artist}` : "今日潮汐";
+      discoverNote.textContent = count > 0 ? `01 / ${String(count).padStart(2, "0")}` : "";
+      issueNote.textContent = count > 0 && first
+        ? `按你最近常听的歌，找了 ${count} 首你还没听过的。第一首是 ${first.artist} 的《${first.title}》。`
         : note || "打开今日潮汐，发现下一首喜欢的歌。";
+      playTide.disabled = count === 0;
       if (discoverArt.dataset.cover !== (first?.cover ?? "")) {
         discoverArt.dataset.cover = first?.cover ?? "";
         paintCover(discoverArt, first?.cover);
@@ -212,28 +163,38 @@ export function mountHome(root: HTMLElement, hooks: HomeHooks): {
     setHistory(rows) {
       recentList.replaceChildren();
       recentEmpty.hidden = rows.length > 0;
-      for (const row of rows.slice(0, 5)) {
+      rows.slice(0, 5).forEach((row, index) => {
         const item = document.createElement("li");
-        item.className = "home-recent-item";
+        item.className = "nt-recent-item";
+        item.dataset.trackId = row.id;
+        item.classList.toggle("is-current", row.id === currentId);
         const play = document.createElement("button");
         play.type = "button";
-        play.className = "home-recent-play";
-        play.setAttribute("aria-label", `播放 ${row.title} · ${row.artist}`);
+        play.className = "nt-recent-play";
+        const number = document.createElement("span");
+        number.className = "nt-recent-index";
+        number.textContent = String(index + 1).padStart(2, "0");
         const art = document.createElement("span");
-        art.className = "home-recent-art cover-slot";
+        art.className = "nt-recent-art cover-slot";
         paintCover(art, row.cover, { lazy: true });
         const meta = document.createElement("span");
-        meta.className = "home-recent-meta";
+        meta.className = "nt-recent-meta";
         const title = document.createElement("span");
-        title.className = "home-recent-title";
+        title.className = "nt-recent-title";
         title.textContent = row.title;
         const artist = document.createElement("span");
-        artist.className = "home-recent-artist";
+        artist.className = "nt-recent-artist";
         artist.textContent = row.artist;
         meta.append(title, artist);
+        const album = document.createElement("span");
+        album.className = "nt-recent-album";
+        album.textContent = row.albumTitle ?? "";
+        const time = document.createElement("span");
+        time.className = "nt-recent-time";
+        time.textContent = row.durationMs ? duration(row.durationMs) : "";
         play.title = "双击播放，或按 Enter / 空格播放";
         play.setAttribute("aria-label", `双击播放 ${row.title} · ${row.artist}，键盘可按 Enter 或空格`);
-        play.append(art, meta);
+        play.append(number, art, meta, album, time);
         play.addEventListener("dblclick", () => hooks.onPlayTrack(row));
         play.addEventListener("keydown", (event) => {
           if (event.key !== "Enter" && event.key !== " ") return;
@@ -241,10 +202,10 @@ export function mountHome(root: HTMLElement, hooks: HomeHooks): {
         });
         item.append(play);
         recentList.append(item);
-      }
+      });
     },
     destroy() {
-      window.removeEventListener("tide:lyric-current", lyricEvent);
+      window.clearInterval(kickerTimer);
       stopHalftones();
       grid.remove();
     },
@@ -253,18 +214,21 @@ export function mountHome(root: HTMLElement, hooks: HomeHooks): {
 
 function section(name: string, title: string): HTMLElement {
   const element = document.createElement("section");
-  element.className = `home-section glass ${name}`;
-  element.dataset.homeSection = name.replace("home-", "");
+  element.className = `nt-section ${name}`;
+  element.dataset.homeSection = name.replace("nt-", "");
+  const head = document.createElement("div");
+  head.className = "nt-section-head";
   const heading = document.createElement("h2");
-  heading.className = "home-section-title";
+  heading.className = "nt-section-title";
   heading.textContent = title;
-  element.append(heading);
+  head.append(heading);
+  element.append(head);
   return element;
 }
 
 function empty(message: string): HTMLParagraphElement {
   const element = document.createElement("p");
-  element.className = "home-section-empty";
+  element.className = "nt-section-empty";
   element.textContent = message;
   return element;
 }
@@ -273,7 +237,7 @@ function clickable(element: HTMLElement, activate: () => void, label: string): v
   element.tabIndex = 0;
   element.setAttribute("role", "button");
   element.setAttribute("aria-label", label);
-  element.classList.add("home-module-link");
+  element.classList.add("nt-module-link");
   element.addEventListener("click", (event) => {
     if (event.target instanceof Element && event.target.closest("button")) return;
     activate();
@@ -283,4 +247,19 @@ function clickable(element: HTMLElement, activate: () => void, label: string): v
     event.preventDefault();
     activate();
   });
+}
+
+/** 「NO.318 · 2026.11.14 FRI」: the issue number counts tide days since 2026-01-01 and rolls at 06:00. */
+function issueLine(now: Date): string {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() - 6);
+  const midnight = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+  const issue = Math.max(1, Math.round((midnight.getTime() - new Date(2026, 0, 1).getTime()) / 86_400_000) + 1);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const week = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][day.getDay()];
+  return `NO.${String(issue).padStart(3, "0")} · ${day.getFullYear()}.${pad(day.getMonth() + 1)}.${pad(day.getDate())} ${week}`;
+}
+
+function duration(ms: number): string {
+  const total = Math.round(ms / 1000);
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }

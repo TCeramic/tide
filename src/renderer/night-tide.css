@@ -1,0 +1,425 @@
+/*
+ * 夜航 Night Tide — desktop layer on top of the Lens / Lattice shells.
+ * Typography and spacing carry the hierarchy; the only surfaces are the navigation island,
+ * the search field and the dock. Lattice keeps its point field, Lens keeps its glass renderer.
+ * Loaded last so it can settle the older redesign rules without editing vendor CSS.
+ */
+
+html:not([data-mobile="true"]) {
+  --nt-serif: "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN", "Songti SC", "STSong", serif;
+  --nt-dot: "Doto", ui-monospace, monospace;
+  --nt-accent: #FF6A2B;
+  --nt-on-accent: #0A0B0D;
+  --nt-fg: #ECE7DD;
+  --nt-muted: #9A958C;
+  --nt-line: rgba(236, 231, 221, 0.12);
+  --nt-line-strong: rgba(236, 231, 221, 0.24);
+  --nt-island: rgba(17, 19, 23, 0.86);
+  --nt-island-border: rgba(236, 231, 221, 0.10);
+  --nt-shadow: 0 18px 50px rgba(0, 0, 0, 0.38);
+  --nt-cover-radius: 4px;
+}
+html:not([data-mobile="true"])[data-shell="lattice"][data-color-mode="light"] {
+  --nt-accent: #1D4FC4;
+  --nt-on-accent: #FFFFFF;
+  --nt-fg: #141414;
+  --nt-muted: #5A564F;
+  --nt-line: rgba(20, 20, 20, 0.12);
+  --nt-line-strong: rgba(20, 20, 20, 0.24);
+  --nt-island: rgba(247, 244, 238, 0.90);
+  --nt-island-border: rgba(20, 20, 20, 0.10);
+  --nt-shadow: 0 14px 40px rgba(40, 30, 10, 0.16);
+}
+html:not([data-mobile="true"])[data-shell="lens"] {
+  --nt-accent: #8FD8FF;
+  --nt-on-accent: #04122E;
+  --nt-fg: #EAF2FF;
+  --nt-muted: #B4C6E3;
+  --nt-line: rgba(214, 236, 255, 0.16);
+  --nt-line-strong: rgba(214, 236, 255, 0.30);
+  --nt-cover-radius: 18px;
+}
+/* Lens keeps the deep-sea wallpaper in both modes, so its text stays light. */
+
+/* The floating TIDE emblems are replaced by the brand mark in the navigation island. */
+html:not([data-mobile="true"]) #app .native-point-hero,
+html:not([data-mobile="true"]) #app .liquid-metal-emblem,
+html:not([data-mobile="true"]) #app .native-set-control { display: none !important; }
+
+/* ── Navigation island ─────────────────────────────────────────────── */
+html:not([data-mobile="true"]) #app .topbar {
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  gap: 20px;
+}
+html:not([data-mobile="true"]) #app .tide-nav {
+  height: 56px;
+  padding: 0 8px 0 14px;
+  gap: 2px;
+  border-radius: 28px;
+  align-items: center;
+}
+html:not([data-mobile="true"])[data-shell="lattice"] #app .tide-nav {
+  background: var(--nt-island);
+  border: 1px solid var(--nt-island-border);
+  box-shadow: var(--nt-shadow);
+}
+html:not([data-mobile="true"]) #app .tide-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  padding: 0 12px 0 2px;
+  margin-right: 6px;
+  border: 0;
+  border-right: 1px solid var(--nt-line-strong);
+  border-radius: 0;
+  background: none;
+  color: var(--nt-fg);
+  cursor: pointer;
+}
+html:not([data-mobile="true"]) #app .tide-mark { width: 28px; height: 28px; flex: none; }
+.tide-mark-crest { fill: var(--nt-accent, #FF6A2B); }
+.tide-mark-body { fill: currentColor; opacity: 0.5; }
+.tide-mark-foam { fill: currentColor; opacity: 0.25; }
+html:not([data-mobile="true"]) #app .tide-brand-word {
+  font-family: var(--nt-dot);
+  font-weight: 800;
+  font-size: 19px;
+  letter-spacing: 0.12em;
+}
+html:not([data-mobile="true"]) #app .tide-nav-item,
+html:not([data-mobile="true"]) #app .tide-nav-toggle {
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  color: var(--nt-muted);
+}
+html:not([data-mobile="true"]) #app .tide-nav-item[aria-current="page"] {
+  color: var(--nt-accent);
+  background: color-mix(in srgb, var(--nt-accent) 14%, transparent);
+  box-shadow: none;
+}
+html:not([data-mobile="true"]) #app .tide-nav-toggle { order: 99; width: 34px; }
+
+/* ── Search with the source chip inside ────────────────────────────── */
+html:not([data-mobile="true"]) #app form.search {
+  align-items: center;
+  gap: 8px;
+}
+html:not([data-mobile="true"]) #app form.search .native-search-control,
+html:not([data-mobile="true"]) #app form.search .lg-search {
+  height: 56px;
+  border-radius: 28px;
+}
+html:not([data-mobile="true"])[data-shell="lattice"] #app form.search .native-search-control {
+  background: var(--nt-island);
+  border: 1px solid var(--nt-island-border);
+  box-shadow: var(--nt-shadow);
+}
+html:not([data-mobile="true"]) #app form.search .search-input {
+  height: 54px;
+  padding: 0 136px 0 22px;
+  font-size: 15px;
+  color: var(--nt-fg);
+}
+html:not([data-mobile="true"]) #app .source-chip {
+  position: absolute;
+  right: 66px;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--nt-line-strong);
+  border-radius: 17px;
+  color: var(--nt-fg);
+  font-size: 13px;
+}
+html:not([data-mobile="true"]) #app form.search { position: relative; }
+html:not([data-mobile="true"]) #app .source-chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--nt-accent);
+  box-shadow: 0 0 8px var(--nt-accent);
+}
+html:not([data-mobile="true"]) #app .source-chip .source-select {
+  appearance: none;
+  border: 0;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 6px center;
+  color: inherit;
+  font: inherit;
+  padding: 0 24px 0 0;
+  height: 30px;
+  cursor: pointer;
+}
+html:not([data-mobile="true"]) #app .source-chip .source-select option { color: #141414; }
+html:not([data-mobile="true"]) #app form.search > .icon-button[type="submit"] {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 2;
+}
+
+/* ── Home: 今日潮汐 issue ───────────────────────────────────────────── */
+html:not([data-mobile="true"])[data-page="home"][data-view="home"] #app .home-grid:not([hidden]),
+html:not([data-mobile="true"]):not([data-view="playing"]) #app .home-grid:not([hidden]) {
+  position: absolute !important;
+  top: 112px !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: none !important;
+  margin: 0 !important;
+  transform: none !important;
+  display: flex !important;
+  flex-direction: column;
+  gap: 48px !important;
+  padding: 28px max(56px, calc((100% - 1320px) / 2)) 160px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  color: var(--nt-fg);
+}
+html:not([data-mobile="true"]) #app .nt-issue {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) clamp(220px, 24vw, 340px);
+  align-items: end;
+  gap: 56px;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+}
+html:not([data-mobile="true"]) #app .nt-issue-text { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+html:not([data-mobile="true"]) #app .nt-issue-kicker {
+  margin: 0;
+  font-family: var(--nt-dot);
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0.16em;
+  color: var(--nt-accent);
+}
+html:not([data-mobile="true"]) #app .nt-issue-title {
+  margin: 0;
+  font-family: var(--nt-serif);
+  font-weight: 900;
+  font-size: clamp(60px, 7.4vw, 108px);
+  line-height: 0.98;
+  letter-spacing: 0.01em;
+  color: var(--nt-fg);
+}
+html:not([data-mobile="true"])[data-shell="lens"] #app .nt-issue-title { text-shadow: 0 4px 30px rgba(0, 10, 40, 0.45); }
+html:not([data-mobile="true"]) #app .nt-issue-note {
+  margin: 0;
+  max-width: 540px;
+  font-size: 17px;
+  line-height: 1.75;
+  color: var(--nt-muted);
+}
+html:not([data-mobile="true"]) #app .nt-issue-actions { display: flex; gap: 12px; margin-top: 6px; }
+html:not([data-mobile="true"]) #app .nt-issue-play {
+  height: 50px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 25px;
+  background: var(--nt-accent);
+  color: var(--nt-on-accent);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+html:not([data-mobile="true"])[data-shell="lens"] #app .nt-issue-play {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -6px 14px rgba(70, 150, 220, 0.35), 0 10px 30px color-mix(in srgb, var(--nt-accent) 35%, transparent);
+}
+html:not([data-mobile="true"]) #app .nt-issue-play:hover { filter: brightness(1.08); }
+html:not([data-mobile="true"]) #app .nt-issue-play:active { transform: scale(0.97); }
+html:not([data-mobile="true"]) #app .nt-issue-play:disabled { opacity: 0.45; cursor: default; }
+html:not([data-mobile="true"]) #app .nt-issue-cover {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: none !important;
+  border: 0 !important;
+  padding: 0 !important;
+  cursor: pointer;
+}
+html:not([data-mobile="true"]) #app .nt-issue-cover .nt-discover-art {
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--nt-cover-radius);
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+html:not([data-mobile="true"]) #app .nt-issue-cover .nt-discover-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--nt-muted);
+}
+html:not([data-mobile="true"]) #app .nt-issue-cover .nt-discover-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; color: inherit; margin: 0; }
+html:not([data-mobile="true"]) #app .nt-issue-cover .nt-section-note { font-family: var(--nt-dot); font-weight: 800; margin: 0; color: inherit; }
+
+/* ── Home: lists below the issue ───────────────────────────────────── */
+html:not([data-mobile="true"]) #app .nt-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 56px;
+  align-items: start;
+}
+html:not([data-mobile="true"]) #app .home-grid .nt-section {
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+}
+html:not([data-mobile="true"]) #app .nt-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--nt-line);
+}
+html:not([data-mobile="true"]) #app .home-grid .nt-section-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--nt-fg);
+}
+html:not([data-mobile="true"]) #app .nt-section-link {
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nt-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+html:not([data-mobile="true"]) #app .nt-section-link:hover { color: var(--nt-fg); }
+html:not([data-mobile="true"]) #app .nt-section-empty { margin: 16px 0 0; font-size: 14px; color: var(--nt-muted); }
+html:not([data-mobile="true"]) #app .nt-recent-list { list-style: none; margin: 0; padding: 0; display: block !important; }
+html:not([data-mobile="true"]) #app .nt-recent-item { display: block !important; width: auto !important; }
+html:not([data-mobile="true"]) #app .nt-recent-play {
+  display: grid !important;
+  grid-template-columns: 28px 44px minmax(0, 1fr) minmax(0, 180px) 52px;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  padding: 12px 4px !important;
+  border: 0;
+  border-bottom: 1px solid var(--nt-line);
+  border-radius: 0;
+  background: none !important;
+  color: var(--nt-fg);
+  text-align: left;
+  font: inherit;
+  cursor: default;
+}
+html:not([data-mobile="true"]) #app .nt-recent-play:hover { background: color-mix(in srgb, var(--nt-fg) 5%, transparent) !important; }
+html:not([data-mobile="true"]) #app .nt-recent-index { font-family: var(--nt-dot); font-weight: 800; font-size: 14px; color: var(--nt-muted); }
+html:not([data-mobile="true"]) #app .nt-recent-art { width: 44px !important; height: 44px !important; border-radius: calc(var(--nt-cover-radius) * 0.6); overflow: hidden; }
+html:not([data-mobile="true"]) #app .nt-recent-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+html:not([data-mobile="true"]) #app .nt-recent-title { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:not([data-mobile="true"]) #app .nt-recent-artist,
+html:not([data-mobile="true"]) #app .nt-recent-album { font-size: 13px; color: var(--nt-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:not([data-mobile="true"]) #app .nt-recent-time { font-family: var(--nt-dot); font-weight: 800; font-size: 13px; color: var(--nt-muted); text-align: right; }
+html:not([data-mobile="true"]) #app .nt-recent-item.is-current .nt-recent-index,
+html:not([data-mobile="true"]) #app .nt-recent-item.is-current .nt-recent-title { color: var(--nt-accent); }
+html:not([data-mobile="true"]) #app .nt-playlist-strip {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 18px 16px;
+  margin-top: 16px;
+  overflow: visible !important;
+}
+html:not([data-mobile="true"]) #app .nt-playlist-item {
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: auto !important;
+  padding: 0 !important;
+  border: 0;
+  background: none !important;
+  color: var(--nt-fg);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+html:not([data-mobile="true"]) #app .nt-playlist-art {
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1;
+  border-radius: calc(var(--nt-cover-radius) * 0.8);
+  overflow: hidden;
+  transition: transform 0.2s ease;
+}
+html:not([data-mobile="true"]) #app .nt-playlist-item:hover .nt-playlist-art { transform: translateY(-3px); }
+html:not([data-mobile="true"]) #app .nt-playlist-title { font-size: 13px; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:not([data-mobile="true"]) #app .nt-playlist-count { font-family: var(--nt-dot); font-weight: 800; font-size: 12px; color: var(--nt-muted); }
+
+@media (max-width: 1100px) {
+  html:not([data-mobile="true"]) #app .nt-columns { grid-template-columns: minmax(0, 1fr); }
+  html:not([data-mobile="true"]) #app .nt-recent-play { grid-template-columns: 28px 44px minmax(0, 1fr) 52px; }
+  html:not([data-mobile="true"]) #app .nt-recent-album { display: none; }
+}
+@media (max-width: 860px) {
+  html:not([data-mobile="true"]) #app .nt-issue { grid-template-columns: minmax(0, 1fr); }
+  html:not([data-mobile="true"]) #app .nt-issue-cover { max-width: 240px; }
+}
+
+/* ── Dock: floating island, pinned while browsing ──────────────────── */
+html:not([data-mobile="true"]) #app .dock-shell { width: min(940px, calc(100% - 48px)) !important; }
+html:not([data-mobile="true"]) #app .dock-shell .transport {
+  border-radius: 34px !important;
+}
+html:not([data-mobile="true"])[data-shell="lattice"] #app .dock-shell .transport {
+  background: var(--nt-island) !important;
+  border: 1px solid var(--nt-island-border) !important;
+  box-shadow: var(--nt-shadow) !important;
+}
+html:not([data-mobile="true"]) #app .dock-shell .dock-cover { border-radius: 50% !important; overflow: hidden; }
+html:not([data-mobile="true"]) #app .dock-shell .track-title { font-family: var(--nt-serif); font-weight: 700; }
+html:not([data-mobile="true"]) #app .dock-shell .transport-controls .play {
+  background: var(--nt-fg) !important;
+  color: var(--nt-on-accent) !important;
+}
+html:not([data-mobile="true"])[data-shell="lattice"]:not([data-color-mode="light"]) #app .dock-shell .transport-controls .play { color: #0A0B0D !important; }
+
+/* ── Now playing ───────────────────────────────────────────────────── */
+html:not([data-mobile="true"]) #app #lyrics .lyrics-title {
+  font-family: var(--nt-serif);
+  font-weight: 900;
+  font-size: clamp(30px, 3vw, 44px);
+  line-height: 1.12;
+  color: var(--nt-fg);
+}
+html:not([data-mobile="true"]) #app #lyrics .lyrics-cover { border-radius: var(--nt-cover-radius) !important; overflow: hidden; }
+html:not([data-mobile="true"]) #app #lyrics .lyric-list .lyric-origin { font-family: var(--nt-serif); font-weight: 500; }
+html:not([data-mobile="true"]) #app #lyrics .lyric-list li.lyric-current .lyric-origin { font-weight: 900; }
+html:not([data-mobile="true"]) #app #lyrics .lyric-trans { color: var(--nt-muted); }
+
+/* The home grid is a fixed-height scroller; its blocks keep their natural height. */
+html:not([data-mobile="true"]) #app .home-grid > * { flex: none !important; }
+html:not([data-mobile="true"]) #app .nt-issue { grid-template-columns: minmax(0, 1fr) clamp(220px, 22vw, 320px); }
+/* Lens light renders the island glass bright; its icons switch to ink. */
+html:not([data-mobile="true"])[data-shell="lens"][data-color-mode="light"] #app .tide-nav { --nt-fg: #10203C; --nt-muted: #3A4E70; --nt-accent: #1D4FC4; --nt-line-strong: rgba(16, 32, 60, 0.22); }
+html:not([data-mobile="true"])[data-shell="lens"][data-color-mode="light"] #app .tide-brand { color: #10203C; }

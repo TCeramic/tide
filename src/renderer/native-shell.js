@@ -438,7 +438,7 @@ function mountPointField(root, tier = "balanced") {
     camera.updateMatrixWorld(); raycaster.setFromCamera(pointer.ndc, camera);
     stage.ray.o.copy(raycaster.ray.origin); stage.ray.d.copy(raycaster.ray.direction);
   }
-  const isControlTarget=target=>target instanceof Element&&Boolean(target.closest("button,input,select,textarea,a,label,summary,.home-card,.home-section,.home-recent-play,.home-playlist-item,.library-tabs,.session-history-list,.corner-panel,.browse-sheet,.proof-host"));
+  const isControlTarget=target=>target instanceof Element&&Boolean(target.closest("button,input,select,textarea,a,label,summary,.home-card,.home-section,.nt-section,.nt-issue-cover,.nt-recent-play,.nt-playlist-item,.home-recent-play,.home-playlist-item,.library-tabs,.session-history-list,.corner-panel,.browse-sheet,.proof-host"));
   const move = event => {
     if (pointer.down) interactionUntil = performance.now() + 500;
     pointer.x = event.clientX; pointer.y = event.clientY;

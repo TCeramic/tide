@@ -123,8 +123,15 @@ export function mountLibrary(root: HTMLElement): {
     syncSourceTabs();
     if (!searchPage.hidden && searchInput.value.trim()) searchForm.requestSubmit();
   });
-  tabs.append(tabSong, tabArtist, tabAlbum, tabLyric, sourceSelect);
-  searchForm.append(searchControl.element, searchButton, tabs);
+  tabs.append(tabSong, tabArtist, tabAlbum, tabLyric);
+  const sourceChip = document.createElement("label");
+  sourceChip.className = "source-chip";
+  sourceChip.title = "搜索音源";
+  const sourceDot = document.createElement("span");
+  sourceDot.className = "source-chip-dot";
+  sourceDot.setAttribute("aria-hidden", "true");
+  sourceChip.append(sourceDot, sourceSelect);
+  searchForm.append(searchControl.element, sourceChip, searchButton, tabs);
   const expandSearch = (open: boolean) => {
     tabs.hidden = !open;
     searchForm.classList.toggle("search-active", open);
@@ -373,7 +380,13 @@ export function mountLibrary(root: HTMLElement): {
     setIcon(navToggle, expanded ? "ChevronLeft" : "ChevronRight", expanded ? ChevronLeft : ChevronRight, ICON_SIZE.row);
   };
   navToggle.addEventListener("click", () => setNavExpanded(primaryNav.dataset.expanded !== "true"));
-  primaryNav.append(navToggle);
+  const brand = document.createElement("button");
+  brand.type = "button";
+  brand.className = "tide-brand";
+  brand.setAttribute("aria-label", "Tide 首页");
+  brand.append(tideMark(), Object.assign(document.createElement("span"), { className: "tide-brand-word", textContent: "TIDE" }));
+  brand.addEventListener("click", () => navigate("home"));
+  primaryNav.append(brand, navToggle);
   const pageButtons = new Map<ShellPage, HTMLButtonElement>();
   const pageSpecs = [
     ["home", "首页", "House", House],
@@ -616,6 +629,19 @@ export function mountLibrary(root: HTMLElement): {
       proofHost.hidden = false;
       showHome();setShellPage("proof");markPage("proof");
       proof.show(playlists, (lastQueue?.queue ?? []).map(track => ({ ...track, playable: true })));
+    },
+    onPlayTide: () => {
+      const start = (rows: SearchHit[]) => {
+        const playable = rows.filter((hit) => hit.playable);
+        if (playable.length) void window.tide.playHits(playable, 0);
+        else showSearchNote("今日潮汐暂时没有可播放的歌曲", true);
+      };
+      if (todayRows.length) { start(todayRows); return; }
+      void window.tide.tideToday().then((result) => {
+        if (disposed || !result.ok) return;
+        todayRows = result.hits.slice(0, 20);
+        start(todayRows);
+      });
     },
     onLocal: () => { void showLocalLibrary(); },
     onFootprint: () => showFootprint(),
@@ -1517,4 +1543,25 @@ function paintPlaylistArt(host:HTMLElement,url?:string){
    image.addEventListener("error",()=>{if(host.contains(image))paintCover(host,undefined,{lazy:true});},{once:true});
    host.replaceChildren(image);
  }else paintCover(host,url,{lazy:true});
+}
+
+/** The Tide mark: a wave drawn in dots. The crest takes the accent colour. */
+function tideMark(): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 32 32");
+  svg.setAttribute("class", "tide-mark");
+  svg.setAttribute("aria-hidden", "true");
+  const rows: [number, number, number, string][] = [
+    [5, 22, 1.5, "crest"], [10, 18.5, 1.9, "crest"], [15.5, 14.5, 2.3, "crest"], [21.5, 11.5, 2.7, "crest"], [27, 12.5, 2.2, "crest"], [28.5, 5.5, 1.3, "crest"],
+    [5, 28, 1.5, "body"], [10, 25, 1.7, "body"], [15.5, 21.5, 1.9, "body"], [21.5, 18.5, 2.1, "body"], [27, 19, 1.9, "body"],
+    [15.5, 28, 1.5, "foam"], [21.5, 25.5, 1.6, "foam"], [27, 26, 1.6, "foam"],
+  ];
+  for (const [cx, cy, r, kind] of rows) {
+    const dot = document.createElementNS(ns, "circle");
+    dot.setAttribute("cx", String(cx)); dot.setAttribute("cy", String(cy)); dot.setAttribute("r", String(r));
+    dot.setAttribute("class", `tide-mark-${kind}`);
+    svg.append(dot);
+  }
+  return svg;
 }

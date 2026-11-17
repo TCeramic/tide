@@ -100,6 +100,7 @@ await cp(path.join(root, "src/renderer/desktop-redesign.css"), path.join(dist, "
 await cp(path.join(root, "src/renderer/theme-defaults.css"), path.join(dist, "theme-defaults.css"));
 await cp(path.join(root, "src/renderer/desktop-lyric-stage.css"), path.join(dist, "desktop-lyric-stage.css"));
 await cp(path.join(root, "src/renderer/cover-halftone.css"), path.join(dist, "cover-halftone.css"));
+await cp(path.join(root, "src/renderer/night-tide.css"), path.join(dist, "night-tide.css"));
 const systems = path.join(root, "src/renderer/vendor/design-systems");
 const cssFiles = {
   lens: ["lens/lab/design-system/tokens.css", "lens/lab/design-system/components.css"],
