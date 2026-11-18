@@ -131,7 +131,11 @@ export function mountLibrary(root: HTMLElement): {
   sourceDot.className = "source-chip-dot";
   sourceDot.setAttribute("aria-hidden", "true");
   sourceChip.append(sourceDot, sourceSelect);
-  searchForm.append(searchControl.element, sourceChip, searchButton, tabs);
+  // Categories and the source chip share one row inside the field, so they never overlap.
+  const searchTools = document.createElement("div");
+  searchTools.className = "search-tools";
+  searchTools.append(tabs, sourceChip);
+  searchForm.append(searchControl.element, searchTools, searchButton);
   const expandSearch = (open: boolean) => {
     tabs.hidden = !open;
     searchForm.classList.toggle("search-active", open);

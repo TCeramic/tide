@@ -667,3 +667,64 @@ html:not([data-mobile="true"]) #app .browse-sheet li.hit-row[aria-current="true"
 html:not([data-mobile="true"]) #app .browse-sheet :is(ul.hits, .hits, .session-history-list) { background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; }
 html:not([data-mobile="true"])[data-shell="lattice"] #app .browse-sheet li.hit-row { background: transparent !important; }
 html:not([data-mobile="true"])[data-shell="lattice"] #app .browse-sheet li.hit-row:hover { background: color-mix(in srgb, var(--nt-fg) 5%, transparent) !important; }
+
+/* ── Close dialog: above every app layer, always legible ── */
+.window-close-backdrop { position: fixed; inset: 0; z-index: 2147483000; background: rgba(0, 0, 0, 0.28); }
+html[data-shell] .window-close-backdrop .window-close-menu {
+  z-index: 1;
+  background: rgba(14, 16, 20, 0.94) !important;
+  color: #ECE7DD !important;
+  border: 1px solid rgba(236, 231, 221, 0.14) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5) !important;
+  backdrop-filter: blur(22px) !important;
+}
+html[data-shell="lens"] .window-close-backdrop .window-close-menu { background: rgba(9, 24, 60, 0.92) !important; color: #EAF2FF !important; border-color: rgba(214, 236, 255, 0.2) !important; }
+html[data-shell][data-color-mode="light"] .window-close-backdrop .window-close-menu { background: rgba(247, 244, 238, 0.96) !important; color: #141414 !important; border-color: rgba(20, 20, 20, 0.12) !important; }
+html[data-shell] .window-close-backdrop .window-close-menu > .lg-canvas { display: none !important; }
+html[data-shell] .window-close-backdrop .window-close-menu h2 { font-family: "Noto Serif SC", serif; font-weight: 900; color: inherit; }
+html[data-shell] .window-close-backdrop .window-close-menu .text-button { color: inherit; background: color-mix(in srgb, currentColor 7%, transparent); border: 1px solid color-mix(in srgb, currentColor 14%, transparent); }
+
+/* Search tools: categories then the source chip, one flex row inside the field. */
+html:not([data-mobile="true"]) #app form.search .search-tools {
+  position: absolute;
+  top: 28px;
+  right: 62px;
+  translate: 0 -50%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+html:not([data-mobile="true"]) #app form.search .search-tools .source-chip,
+html:not([data-mobile="true"]) #app form.search .search-tools .search-tabs {
+  position: static !important;
+  top: auto !important;
+  right: auto !important;
+  left: auto !important;
+  translate: none !important;
+}
+html:not([data-mobile="true"]) #app .source-chip .source-select { field-sizing: content; max-width: 150px; }
+html:not([data-mobile="true"]) #app form.search .search-input { padding-right: 190px; }
+html:not([data-mobile="true"]) #app form.search.search-active .search-input { padding-right: 440px; }
+@container tide-search (max-width: 620px) {
+  #app form.search .search-tools .search-tabs {
+    position: absolute !important;
+    top: 40px !important;
+    right: 0 !important;
+    left: auto !important;
+  }
+}
+@container tide-search (max-width: 620px) {
+  html:not([data-mobile="true"]) #app form.search .search-tools .search-tabs {
+    position: absolute !important;
+    top: 40px !important;
+    right: 0 !important;
+    left: auto !important;
+    padding: 5px !important;
+    background: var(--nt-island) !important;
+    border: 1px solid var(--nt-island-border) !important;
+    box-shadow: var(--nt-shadow) !important;
+  }
+  html:not([data-mobile="true"]) #app form.search.search-active .search-input { padding-right: 190px !important; }
+}
