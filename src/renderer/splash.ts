@@ -5,7 +5,7 @@
  * played and the saved appearance is on screen.
  */
 const SHELL_KEY = "tide.splash.shell";
-const CLIP_MS = 2000;
+const CLIP_MS = 2400;
 const BACKGROUND: Record<string, string> = { lattice: "#07080A", lens: "#06112E" };
 
 export function mountSplash(): void {
