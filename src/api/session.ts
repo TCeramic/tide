@@ -1,7 +1,7 @@
 import { isAudioLevel, resolveSongLevel, type AudioLevel } from "../core/audio-level";
 import { hasMusicU, normalizeCookie, type CookieStore } from "./cookie";
 import { markLiked, type CatalogPage, type LyricBundle, type NeteaseClient, type SongMedia } from "./netease";
-import type { ApiFailure, PlaylistSummary, QrCheck, QrTicket, SearchHit, SearchKind, SessionSnapshot, SessionUser } from "../shared/contract";
+import type { ApiFailure, PlaylistSummary, QrCheck, QrTicket, SearchHit, SearchKind, SessionSnapshot, SessionUser, ArtistAlbum, ArtistPage } from "../shared/contract";
 
 const QR_MESSAGE: Record<number, string> = {
   800: "二维码已过期，请刷新",
@@ -160,8 +160,29 @@ export class SessionService {
     return this.catalog(id, "相似歌曲暂时没有拉到", (cookie) => this.netease.similarSongs(id, cookie));
   }
 
-  async artistSongs(id: string): Promise<SearchHit[]> {
-    return this.catalog(id, "这位歌手的歌暂时没有拉到", (cookie) => this.netease.artistSongs(id, cookie));
+  async artistSongs(id: string, offset = 0): Promise<SearchHit[]> {
+    return this.catalog(id, "这位歌手的歌暂时没有拉到", (cookie) => this.netease.artistSongs(id, cookie, offset));
+  }
+
+  async artistPage(id: string): Promise<Omit<ArtistPage, "ok">> {
+    if (!/^\d{1,20}$/.test(id)) throw new SessionError(400, "bad_id", "编号无效");
+    if (!this.netease.artistPage) throw new SessionError(502, "upstream", "这位歌手暂时没有拉到");
+    try {
+      const page = await this.netease.artistPage(id, this.optionalCookie());
+      return { ...page, hot: await this.withLiked(page.hot) };
+    } catch (error) {
+      throw catalogFailure(error, "这位歌手暂时没有拉到");
+    }
+  }
+
+  async artistAlbums(id: string, offset: number): Promise<{ albums: ArtistAlbum[]; more: boolean }> {
+    if (!/^\d{1,20}$/.test(id)) throw new SessionError(400, "bad_id", "编号无效");
+    if (!this.netease.artistAlbums) return { albums: [], more: false };
+    try {
+      return await this.netease.artistAlbums(id, this.optionalCookie(), offset);
+    } catch (error) {
+      throw catalogFailure(error, "专辑暂时没有拉到");
+    }
   }
 
   async albumTracks(id: string): Promise<SearchHit[]> {

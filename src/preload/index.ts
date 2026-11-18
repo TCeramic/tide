@@ -3,7 +3,7 @@ import type { AudioLevel } from "../core/audio-level";
 import type { PlaylistSummary } from "../shared/contract";
 import type { DeskLyricsSettings } from "../core/desk-lyrics";
 import { mediaKeyMode, type MediaShortcutMap } from "../core/media-keys";
-import { Ipc, type ApiFailure, type Appearance, type DeskCue, type HealthStatus, type LyricLine, type LyricPayload, type MediaCue, type PlaybackBusEvent, type PlaybackSnapshot, type QrCheck, type QrTicket, type QueueRequest, type SearchHit, type SearchResult, type SessionSnapshot, type TideBridge, type TideToday, type Track, type YrcLine } from "../shared/contract";
+import { Ipc, type ApiFailure, type ArtistAlbumPage, type ArtistPage, type Appearance, type DeskCue, type HealthStatus, type LyricLine, type LyricPayload, type MediaCue, type PlaybackBusEvent, type PlaybackSnapshot, type QrCheck, type QrTicket, type QueueRequest, type SearchHit, type SearchResult, type SessionSnapshot, type TideBridge, type TideToday, type Track, type YrcLine } from "../shared/contract";
 
 function listen<T>(channel: string, listener: (payload: T) => void): () => void {
   const wrapped = (_event: IpcRendererEvent, payload: T) => listener(payload);
@@ -61,7 +61,9 @@ const tide: TideBridge = {
   startQr: () => ipcRenderer.invoke(Ipc.sessionQrStart) as Promise<QrTicket | ApiFailure>,
   checkQr: (key) => ipcRenderer.invoke(Ipc.sessionQrCheck, key) as Promise<QrCheck | ApiFailure>,
   search: (keywords, type, offset, source) => ipcRenderer.invoke(Ipc.search, keywords, type ?? 1, offset ?? 0, source ?? "netease") as Promise<SearchResult | ApiFailure>,
-  artistSongs: (id) => ipcRenderer.invoke(Ipc.artistSongs, id) as Promise<SearchResult | ApiFailure>,
+  artistSongs: (id, offset) => ipcRenderer.invoke(Ipc.artistSongs, id, offset) as Promise<SearchResult | ApiFailure>,
+  artistPage: (id) => ipcRenderer.invoke(Ipc.artistPage, id) as Promise<ArtistPage | ApiFailure>,
+  artistAlbums: (id, offset) => ipcRenderer.invoke(Ipc.artistAlbums, id, offset) as Promise<ArtistAlbumPage | ApiFailure>,
   albumTracks: (id) => ipcRenderer.invoke(Ipc.albumTracks, id) as Promise<SearchResult | ApiFailure>,
   lyric: (id) => ipcRenderer.invoke(Ipc.lyric, id) as Promise<LyricPayload | ApiFailure>,
   sources: () => ipcRenderer.invoke(Ipc.sourcesList),

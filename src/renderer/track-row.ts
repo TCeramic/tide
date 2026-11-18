@@ -174,7 +174,17 @@ export function fillTrackList(
     shareShortcut.classList.add("track-quick-share");
     shareShortcut.onclick = () => { void navigator.clipboard.writeText(songPageUrl(hit.id)).then(() => note("链接已复制", false), () => note("复制失败，请重试", true)); };
 
-    item.append(art, play, main, like, collectShortcut, shareShortcut, more);
+    // Album and length columns; the desktop layout shows them, narrow layouts hide them.
+    const album = document.createElement("span");
+    album.className = "hit-album";
+    album.textContent = hit.albumTitle ?? "";
+    const length = document.createElement("span");
+    length.className = "hit-time";
+    if (hit.durationMs > 0) {
+      const total = Math.round(hit.durationMs / 1000);
+      length.textContent = `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+    }
+    item.append(art, play, main, album, length, like, collectShortcut, shareShortcut, more);
     list.append(item);
   });
 }

@@ -73,7 +73,9 @@ export function attachSession(getPort: () => number | null): () => void {
   ipcMain.handle(Ipc.sourcesCustomAdd, (_event, manifest: unknown) => loopbackJson(getPort(), "POST", "/sources/custom", { manifest }));
   ipcMain.handle(Ipc.sourcesCustomRemove, (_event, id: unknown) =>
     typeof id === "string" ? loopbackJson(getPort(), "POST", "/sources/custom/delete", { id }) : { ok: false, error: "bad_id", message: "音源编号无效" } satisfies ApiFailure);
-  ipcMain.handle(Ipc.artistSongs, (_event, id: unknown) => trackList(getPort(), "/artist/songs", id));
+  ipcMain.handle(Ipc.artistSongs, (_event, id: unknown, offset: unknown) => trackList(getPort(), "/artist/songs", id, offset));
+  ipcMain.handle(Ipc.artistPage, (_event, id: unknown) => trackList(getPort(), "/artist/page", id));
+  ipcMain.handle(Ipc.artistAlbums, (_event, id: unknown, offset: unknown) => trackList(getPort(), "/artist/albums", id, offset));
   ipcMain.handle(Ipc.albumTracks, (_event, id: unknown) => trackList(getPort(), "/album/tracks", id));
   ipcMain.handle(Ipc.lyric, (_event, id: unknown) => trackList(getPort(), "/lyric", id));
   ipcMain.handle(Ipc.likedIds, () => loopbackJson(getPort(), "GET", "/liked"));
@@ -100,6 +102,8 @@ export function attachSession(getPort: () => number | null): () => void {
     ipcMain.removeHandler(Ipc.sessionQrCheck);
     ipcMain.removeHandler(Ipc.search);
     ipcMain.removeHandler(Ipc.artistSongs);
+    ipcMain.removeHandler(Ipc.artistPage);
+    ipcMain.removeHandler(Ipc.artistAlbums);
     ipcMain.removeHandler(Ipc.albumTracks);
     ipcMain.removeHandler(Ipc.lyric);
     ipcMain.removeHandler(Ipc.sourcesList);
@@ -131,11 +135,12 @@ function missingMusicU(): ApiFailure {
   return { ok: false, error: "missing_music_u", message: "Cookie 里需要有 MUSIC_U" };
 }
 
-function trackList(port: number | null, pathname: string, id: unknown): Promise<unknown> {
+function trackList(port: number | null, pathname: string, id: unknown, offset?: unknown): Promise<unknown> {
   if (typeof id !== "string" || !isSongId(id)) {
     return Promise.resolve({ ok: false, error: "bad_id", message: "编号无效" } satisfies ApiFailure);
   }
-  return loopbackJson(port, "GET", `${pathname}?id=${encodeURIComponent(id)}`);
+  const page = typeof offset === "number" && Number.isSafeInteger(offset) && offset > 0 ? `&offset=${offset}` : "";
+  return loopbackJson(port, "GET", `${pathname}?id=${encodeURIComponent(id)}${page}`);
 }
 
 function emptyQuery(): ApiFailure {

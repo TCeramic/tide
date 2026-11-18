@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import type { AudioLevel } from "../core/audio-level";
 
 import { normalizeArtworkUrl } from "../core/artwork";
-import type { AlbumSummary, ArtistSummary, PlaylistSummary, SearchHit, SessionUser } from "../shared/contract";
+import type { AlbumSummary, ArtistAlbum, ArtistPage, ArtistProfile, ArtistSummary, PlaylistSummary, SearchHit, SessionUser } from "../shared/contract";
 
 interface NcmBody {
   code?: number;
@@ -59,7 +59,9 @@ interface NcmModule {
   like(query: { id: string; like: "true" | "false"; cookie?: string }): Promise<unknown>;
   likelist(query: { uid: string; cookie?: string }): Promise<unknown>;
   playlist_tracks(query: { op: "add" | "del"; pid: string; tracks: string; cookie?: string }): Promise<unknown>;
-  artist_songs(query: { id: string; limit?: number; cookie?: string }): Promise<unknown>;
+  artist_songs(query: { id: string; limit?: number; offset?: number; order?: string; cookie?: string }): Promise<unknown>;
+  artists?(query: { id: string; cookie?: string }): Promise<unknown>;
+  artist_album?(query: { id: string; limit?: number; offset?: number; cookie?: string }): Promise<unknown>;
   album(query: { id: string; cookie?: string }): Promise<unknown>;
   song_detail?(query: { ids: string; cookie?: string }): Promise<unknown>;
   playlist_detail?(query: { id: string; cookie?: string }): Promise<unknown>;
@@ -115,7 +117,9 @@ export interface NeteaseClient {
   /** Similar songs via `simi_song`. Not daily recommend and not 私人雷达. */
   similarSongs(id: string, cookie: string | null): Promise<SearchHit[]>;
   searchKind(keywords: string, type: number, cookie: string | null, offset?: number): Promise<CatalogPage>;
-  artistSongs(id: string, cookie: string | null): Promise<SearchHit[]>;
+  artistSongs(id: string, cookie: string | null, offset?: number): Promise<SearchHit[]>;
+  artistPage?(id: string, cookie: string | null): Promise<Omit<ArtistPage, "ok">>;
+  artistAlbums?(id: string, cookie: string | null, offset: number): Promise<{ albums: ArtistAlbum[]; more: boolean }>;
   albumTracks(id: string, cookie: string | null): Promise<SearchHit[]>;
   lyric(id: string, cookie: string | null): Promise<LyricBundle>;
   lyricNew(id: string, cookie: string | null): Promise<LyricBundle>;
@@ -263,9 +267,40 @@ export function createNeteaseClient(injected?: NcmModule): NeteaseClient {
       const page = readCatalog(await module.cloudsearch(withCookie({ keywords, type, limit: 20, offset }, cookie)), type);
       return { ...page, hits: await hydrateCovers(page.hits, cookie) };
     },
-    async artistSongs(id, cookie) {
+    async artistSongs(id, cookie, offset = 0) {
       try {
-        return hydrateCovers(readSimilar(await module.artist_songs(withCookie({ id, limit: 50 }, cookie))), cookie);
+        // Every song by popularity, 100 a page; the old path reused the 30-row similar-song reader.
+        const body = requireOk(await module.artist_songs(withCookie({ id, limit: 100, offset, order: "hot" }, cookie)), "artist_failed");
+        return hydrateCovers(collectHits(body.songs, body.privileges, 100, true), cookie);
+      } catch (error) {
+        rethrowSignedOut(error);
+      }
+    },
+    async artistPage(id, cookie) {
+      if (!module.artists || !module.artist_album) throw new Error("artist_failed");
+      try {
+        const [info, albums] = await Promise.all([
+          module.artists(withCookie({ id }, cookie)),
+          module.artist_album(withCookie({ id, limit: 30, offset: 0 }, cookie)).catch(() => null),
+        ]);
+        const body = requireOk(info, "artist_failed");
+        const artist = asRecord(body.artist);
+        const albumBody = albums ? bodyOf(albums) : null;
+        return {
+          artist: readArtistProfile(artist, id),
+          hot: await hydrateCovers(collectHits(body.hotSongs, body.privileges, 50, true), cookie),
+          albums: readArtistAlbums(albumBody?.hotAlbums),
+          albumsMore: albumBody?.more === true,
+        };
+      } catch (error) {
+        rethrowSignedOut(error);
+      }
+    },
+    async artistAlbums(id, cookie, offset) {
+      if (!module.artist_album) return { albums: [], more: false };
+      try {
+        const body = requireOk(await module.artist_album(withCookie({ id, limit: 30, offset }, cookie)), "artist_failed");
+        return { albums: readArtistAlbums(body.hotAlbums), more: body.more === true };
       } catch (error) {
         rethrowSignedOut(error);
       }
@@ -438,6 +473,39 @@ export function readDailySongs(result: unknown): SearchHit[] {
 }
 
 /** `simi_song` rows. Missing privilege is kept playable so explore is not emptied by a thin payload. */
+export function readArtistProfile(artist: Record<string, unknown> | null, id: string): ArtistProfile {
+  const count = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
+  const cover = normalizeArtworkUrl(artist?.picUrl) ?? normalizeArtworkUrl(artist?.img1v1Url);
+  return {
+    id,
+    name: typeof artist?.name === "string" && artist.name.trim() ? artist.name.trim().slice(0, 120) : "未知歌手",
+    ...(cover ? { cover } : {}),
+    alias: Array.isArray(artist?.alias) ? artist.alias.filter((value): value is string => typeof value === "string" && value.trim().length > 0).slice(0, 4).map((value) => value.slice(0, 60)) : [],
+    briefDesc: typeof artist?.briefDesc === "string" ? artist.briefDesc.trim().slice(0, 1200) : "",
+    songCount: count(artist?.musicSize),
+    albumCount: count(artist?.albumSize),
+  };
+}
+
+export function readArtistAlbums(rows: unknown): ArtistAlbum[] {
+  if (!Array.isArray(rows)) return [];
+  const albums: ArtistAlbum[] = [];
+  for (const item of rows) {
+    const album = asRecord(item);
+    const id = album?.id;
+    if (album == null || (typeof id !== "number" && typeof id !== "string") || typeof album.name !== "string") continue;
+    const cover = normalizeArtworkUrl(album.picUrl) ?? normalizeArtworkUrl(album.blurPicUrl);
+    albums.push({
+      id: String(id),
+      name: album.name.slice(0, 200),
+      ...(cover ? { cover } : {}),
+      ...(typeof album.publishTime === "number" ? { publishTime: album.publishTime } : {}),
+      ...(typeof album.size === "number" ? { size: album.size } : {}),
+    });
+  }
+  return albums;
+}
+
 export function readSimilar(result: unknown): SearchHit[] {
   const body = requireOk(result, "similar_failed");
   const songs = body.songs ?? asRecord(body.data)?.songs;

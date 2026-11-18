@@ -728,3 +728,145 @@ html:not([data-mobile="true"]) #app form.search.search-active .search-input { pa
   }
   html:not([data-mobile="true"]) #app form.search.search-active .search-input { padding-right: 190px !important; }
 }
+
+/* ── Detail pages: ambient cover glow behind the header ── */
+html:not([data-mobile="true"]) #app .browse-sheet:not([hidden]) { isolation: isolate; }
+html:not([data-mobile="true"]) #app .browse-sheet:not([hidden])::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: max(0px, calc((100% - 1320px) / 2 - 80px));
+  top: -40px;
+  width: min(900px, 80%);
+  height: 520px;
+  background-image: var(--hero-art, none);
+  background-size: cover;
+  background-position: center;
+  filter: blur(90px) saturate(1.4);
+  opacity: 0.42;
+  pointer-events: none;
+  mask-image: radial-gradient(closest-side, #000 30%, transparent 100%);
+}
+html:not([data-mobile="true"])[data-shell="lattice"][data-color-mode="light"] #app .browse-sheet:not([hidden])::before { opacity: 0.3; }
+
+/* ── Track rows: album and length columns ── */
+html:not([data-mobile="true"]) #app .browse-sheet li.hit-row .hit-album {
+  flex: 0 1 220px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--nt-muted);
+}
+html:not([data-mobile="true"]) #app .browse-sheet li.hit-row .hit-time {
+  flex: none;
+  width: 52px;
+  text-align: right;
+  font-family: var(--nt-dot);
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--nt-muted);
+}
+html:not([data-mobile="true"]) #app .browse-sheet li.hit-row button.hit { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 1000px) { html:not([data-mobile="true"]) #app .browse-sheet li.hit-row .hit-album { display: none; } }
+html[data-mobile="true"] .hit-album, html[data-mobile="true"] .hit-time { display: none; }
+html:not([data-mobile="true"]) #app .browse-sheet li.hit-more { list-style: none; display: flex; justify-content: center; padding: 18px 0; }
+
+/* ── Artist page ── */
+html:not([data-mobile="true"]) #app .browse-sheet.is-artist .playlist-detail-art { border-radius: 50% !important; width: clamp(150px, 16vw, 230px) !important; }
+html:not([data-mobile="true"]) #app .artist-meta { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-width: 760px; }
+html:not([data-mobile="true"]) #app .artist-kicker { margin: 0; font-family: var(--nt-dot); font-weight: 800; font-size: 14px; letter-spacing: 0.2em; color: var(--nt-accent); }
+html:not([data-mobile="true"]) #app .artist-meta h2 { margin: 0; font-family: var(--nt-serif); font-weight: 900; font-size: clamp(40px, 5vw, 80px); line-height: 1; color: var(--nt-fg); }
+html:not([data-mobile="true"]) #app .artist-alias { margin: 0; font-size: 15px; color: var(--nt-muted); }
+html:not([data-mobile="true"]) #app .artist-stats { margin: 4px 0 0; display: flex; gap: 22px; font-size: 13px; color: var(--nt-muted); }
+html:not([data-mobile="true"]) #app .artist-stats b { font-family: var(--nt-dot); font-weight: 800; font-size: 22px; color: var(--nt-fg); margin-right: 2px; }
+html:not([data-mobile="true"]) #app .artist-bio {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--nt-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+html:not([data-mobile="true"]) #app .artist-bio.is-open { display: block; max-height: 260px; overflow-y: auto; }
+html:not([data-mobile="true"]) #app .artist-bio-toggle { align-self: flex-start; height: 30px; padding: 0; border: 0; background: none; color: var(--nt-accent); font: inherit; font-size: 13px; cursor: pointer; }
+html:not([data-mobile="true"]) #app .artist-tabs {
+  display: flex;
+  gap: 28px;
+  margin: 22px 0 6px;
+  border-bottom: 1px solid var(--nt-line);
+}
+html:not([data-mobile="true"]) #app .artist-tabs[hidden] { display: none; }
+html:not([data-mobile="true"]) #app .artist-tabs button {
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--nt-muted);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+html:not([data-mobile="true"]) #app .artist-tabs button[aria-selected="true"] { color: var(--nt-fg); font-weight: 700; border-bottom-color: var(--nt-accent); }
+
+/* Album grid (artist page) and grids for artist / album search results. */
+html:not([data-mobile="true"]) #app .artist-album-grid,
+html:not([data-mobile="true"]) #app .browse-sheet ul.hits:is([data-kind="artists"], [data-kind="albums"]) {
+  list-style: none;
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 26px 20px;
+  padding: 14px 0 0;
+}
+html:not([data-mobile="true"]) #app .artist-album { display: flex; flex-direction: column; gap: 8px; padding: 0; border: 0; background: none; color: var(--nt-fg); text-align: left; font: inherit; cursor: pointer; }
+html:not([data-mobile="true"]) #app .artist-album-art { width: 100%; aspect-ratio: 1 / 1; border-radius: calc(var(--nt-cover-radius) * 0.8); overflow: hidden; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.3); transition: transform 0.2s ease; }
+html:not([data-mobile="true"]) #app .artist-album:hover .artist-album-art { transform: translateY(-4px); }
+html:not([data-mobile="true"]) #app .artist-album-title { font-size: 14px; font-weight: 500; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html:not([data-mobile="true"]) #app .artist-album-info { font-family: var(--nt-dot); font-weight: 800; font-size: 12px; color: var(--nt-muted); }
+html:not([data-mobile="true"]) #app .browse-sheet ul.hits:is([data-kind="artists"], [data-kind="albums"]) .catalog-row {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+html:not([data-mobile="true"]) #app .browse-sheet ul.hits:is([data-kind="artists"], [data-kind="albums"]) .catalog-cover {
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.3);
+}
+html:not([data-mobile="true"]) #app .browse-sheet ul.hits[data-kind="artists"] .catalog-cover { border-radius: 50% !important; }
+html:not([data-mobile="true"]) #app .browse-sheet ul.hits[data-kind="albums"] .catalog-cover { border-radius: calc(var(--nt-cover-radius) * 0.8) !important; }
+html:not([data-mobile="true"]) #app .browse-sheet ul.hits:is([data-kind="artists"], [data-kind="albums"]) .catalog-entry {
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nt-fg);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: normal;
+}
+html:not([data-mobile="true"]) #app .browse-sheet ul.hits[data-kind="artists"] .catalog-entry { text-align: center; }
+html:not([data-mobile="true"]) #app .browse-sheet ul.hits[data-kind="albums"] .catalog-entry { text-align: left; }
+/* Search page heading in serif. */
+html:not([data-mobile="true"]) #app .search-page-header h2 { font-family: var(--nt-serif); font-weight: 900; font-size: clamp(28px, 3vw, 44px); color: var(--nt-fg); margin: 0; }
+html:not([data-mobile="true"]) #app .search-page-header { display: flex; align-items: center; gap: 16px; margin: 6px 0 14px; }
+html:not([data-mobile="true"]) #app .artist-album .artist-album-art { display: block !important; width: 100% !important; height: auto !important; min-height: 0 !important; aspect-ratio: 1 / 1 !important; }
+html:not([data-mobile="true"]) #app .artist-album .artist-album-art img { width: 100% !important; height: 100% !important; object-fit: cover; display: block; }
+html:not([data-mobile="true"]) #app .artist-tabs button { border-width: 0 0 2px !important; border-style: solid !important; border-radius: 0 !important; box-shadow: none !important; outline-offset: 4px; }
+html:not([data-mobile="true"]) #app .artist-album-grid,
+html:not([data-mobile="true"]) #app .browse-sheet ul.hits:is([data-kind="artists"], [data-kind="albums"]) { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }

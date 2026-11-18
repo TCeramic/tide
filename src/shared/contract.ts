@@ -35,6 +35,8 @@ export const Ipc = {
   sessionQrCheck: "tide:session:qr:check",
   search: "tide:search",
   artistSongs: "tide:artist:songs",
+  artistPage: "tide:artist:page",
+  artistAlbums: "tide:artist:albums",
   albumTracks: "tide:album:tracks",
   lyric: "tide:lyric",
   sourcesList: "tide:sources:list",
@@ -217,6 +219,40 @@ export interface AlbumSummary {
   name: string;
   artist: string;
   cover?: string;
+}
+
+/** Header of the artist page. */
+export interface ArtistProfile {
+  id: string;
+  name: string;
+  cover?: string;
+  alias: string[];
+  briefDesc: string;
+  songCount: number;
+  albumCount: number;
+}
+
+export interface ArtistAlbum {
+  id: string;
+  name: string;
+  cover?: string;
+  publishTime?: number;
+  size?: number;
+}
+
+/** Artist page: profile, the 50 hot songs and the first page of albums. */
+export interface ArtistPage {
+  ok: true;
+  artist: ArtistProfile;
+  hot: SearchHit[];
+  albums: ArtistAlbum[];
+  albumsMore: boolean;
+}
+
+export interface ArtistAlbumPage {
+  ok: true;
+  albums: ArtistAlbum[];
+  more: boolean;
 }
 
 export type SearchKind = "songs" | "artists" | "albums";
@@ -446,7 +482,10 @@ export interface TideBridge {
   startQr(): Promise<QrTicket | ApiFailure>;
   checkQr(key: string): Promise<QrCheck | ApiFailure>;
   search(keywords: string, type?: number, offset?: number, source?: string): Promise<SearchResult | ApiFailure>;
-  artistSongs(id: string): Promise<SearchResult | ApiFailure>;
+  /** All songs, 100 per page; `source.hasMore` tells whether another page exists. */
+  artistSongs(id: string, offset?: number): Promise<SearchResult | ApiFailure>;
+  artistPage(id: string): Promise<ArtistPage | ApiFailure>;
+  artistAlbums(id: string, offset: number): Promise<ArtistAlbumPage | ApiFailure>;
   albumTracks(id: string): Promise<SearchResult | ApiFailure>;
   lyric(id: string): Promise<LyricPayload | ApiFailure>;
   sources(): Promise<SourcesReply | ApiFailure>;

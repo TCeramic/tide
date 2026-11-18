@@ -71,7 +71,9 @@ export function createTideApiServer(options: TideApiOptions = {}): http.Server {
     recommendedPlaylists: (cookie, limit) => client().recommendedPlaylists(cookie, limit),
     similarSongs: (id, cookie) => client().similarSongs(id, cookie),
     searchKind: (keywords, type, cookie, offset) => client().searchKind(keywords, type, cookie, offset),
-    artistSongs: (id, cookie) => client().artistSongs(id, cookie),
+    artistSongs: (id, cookie, offset) => client().artistSongs(id, cookie, offset),
+    artistPage: (id, cookie) => client().artistPage!(id, cookie),
+    artistAlbums: (id, cookie, offset) => client().artistAlbums!(id, cookie, offset),
     albumTracks: (id, cookie) => client().albumTracks(id, cookie),
     lyric: (id, cookie) => client().lyric(id, cookie),
     lyricNew: (id, cookie) => client().lyricNew(id, cookie),
@@ -263,8 +265,21 @@ async function route(
     return;
   }
   if (req.method === "GET" && pathname === "/artist/songs") {
-    const hits = await session.artistSongs(url.searchParams.get("id") ?? "");
-    writeJson(res, 200, { ok: true, kind: "songs", hits, artists: [], albums: [] });
+    const id = url.searchParams.get("id") ?? "";
+    const rawOffset = Number(url.searchParams.get("offset") ?? 0);
+    const offset = Number.isSafeInteger(rawOffset) && rawOffset >= 0 ? Math.min(rawOffset, 5000) : 0;
+    const hits = await session.artistSongs(id, offset);
+    writeJson(res, 200, { ok: true, kind: "songs", hits, artists: [], albums: [], offset, nextOffset: offset + hits.length, hasMore: hits.length === 100 });
+    return;
+  }
+  if (req.method === "GET" && pathname === "/artist/page") {
+    writeJson(res, 200, { ok: true, ...(await session.artistPage(url.searchParams.get("id") ?? "")) });
+    return;
+  }
+  if (req.method === "GET" && pathname === "/artist/albums") {
+    const rawOffset = Number(url.searchParams.get("offset") ?? 0);
+    const offset = Number.isSafeInteger(rawOffset) && rawOffset >= 0 ? Math.min(rawOffset, 2000) : 0;
+    writeJson(res, 200, { ok: true, ...(await session.artistAlbums(url.searchParams.get("id") ?? "", offset)) });
     return;
   }
   if (req.method === "GET" && pathname === "/album/tracks") {

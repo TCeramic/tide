@@ -946,7 +946,20 @@ export function mountLibrary(root: HTMLElement): {
     fillTrackList(hits, rows, playlists, showSearchNote, source,currentTideId?async songId=>{const id=currentTideId!;const result=await window.tide.removeTidePlaylistSong(id,songId);if(!result.ok){showSearchNote(result.message,true);return;}await refreshTideLists();showTidePlaylist(id);}:undefined,insertOnly);
   };
 
+  const artistTabs = document.createElement("div");
+  artistTabs.className = "artist-tabs";
+  artistTabs.setAttribute("role", "tablist");
+  artistTabs.setAttribute("aria-label", "歌手内容");
+  artistTabs.hidden = true;
+  let artistToken = 0;
+
   const showCatalog = (rows: SearchHit[], label: string, cover?:string) => {
+    artistTabs.hidden = true;
+    sheet.classList.remove("is-artist");
+    hits.dataset.kind = "songs";
+    // A blurred copy of the cover lights the page header.
+    const ambient = label === "今日潮汐" ? "./assets/today-tide.png" : label === "每日推荐" ? "./assets/daily-recommend.png" : cover ?? playlists.find(p => p.name === label)?.cover;
+    sheet.style.setProperty("--hero-art", ambient && /^(https:\/\/|\.\/assets\/)/.test(ambient) ? `url("${ambient.replace(/"/g, "")}")` : "none");
     const fromExplore = shellPage() === "explore";
     showSheet("detail");sheet.scrollTop=0;sheet.dataset.section="playlist";const title=document.createElement("h2");title.textContent=label;const art=document.createElement("span");art.className="playlist-detail-art";paintPlaylistArt(art,label==="今日潮汐"?"./assets/today-tide.png":label==="每日推荐"?"./assets/daily-recommend.png":cover??playlists.find(p=>p.name===label)?.cover);playlistHero.replaceChildren(art,title);
     if (detailFromSearch) { setShellPage("search"); markPage("search"); }
@@ -1064,6 +1077,158 @@ export function mountLibrary(root: HTMLElement): {
       return;
     }
     showCatalog(result.hits, label,cover);
+  };
+
+  /**
+   * Artist page: portrait, name, alias, counts and bio, then 热门 (50), 全部单曲 (100 a page)
+   * and 专辑 (a cover grid; each opens the album).
+   */
+  const showArtist = async (id: string, fallbackName: string, fallbackCover?: string) => {
+    if (opening || disposed) return;
+    detailFromSearch = !searchPage.hidden;
+    opening = true;
+    showSearchNote(`正在读取${fallbackName}…`, false);
+    const page = await window.tide.artistPage(id);
+    opening = false;
+    if (disposed) return;
+    if (!page.ok) {
+      // Older API or a refused profile: the song list alone still works.
+      opening = false;
+      void showDetail(fallbackName, () => window.tide.artistSongs(id), fallbackCover);
+      return;
+    }
+    const token = ++artistToken;
+    const { artist } = page;
+    showCatalog(page.hot, artist.name, artist.cover ?? fallbackCover);
+    sheet.classList.add("is-artist");
+    viewTitle.textContent = `${artist.name} · 歌手`;
+
+    const meta = document.createElement("div");
+    meta.className = "artist-meta";
+    const kicker = document.createElement("p");
+    kicker.className = "artist-kicker";
+    kicker.textContent = "ARTIST";
+    const name = document.createElement("h2");
+    name.textContent = artist.name;
+    const alias = document.createElement("p");
+    alias.className = "artist-alias";
+    alias.textContent = artist.alias.join(" · ");
+    alias.hidden = artist.alias.length === 0;
+    const stats = document.createElement("p");
+    stats.className = "artist-stats";
+    for (const [value, unit] of [[artist.songCount, "首单曲"], [artist.albumCount, "张专辑"]] as const) {
+      const figure = document.createElement("span");
+      const number = document.createElement("b");
+      number.textContent = String(value);
+      figure.append(number, ` ${unit}`);
+      stats.append(figure);
+    }
+    const bio = document.createElement("p");
+    bio.className = "artist-bio";
+    bio.textContent = artist.briefDesc;
+    bio.hidden = !artist.briefDesc;
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "artist-bio-toggle";
+    more.textContent = "展开简介";
+    more.hidden = artist.briefDesc.length < 90;
+    more.addEventListener("click", () => {
+      const open = bio.classList.toggle("is-open");
+      more.textContent = open ? "收起简介" : "展开简介";
+    });
+    meta.append(kicker, name, alias, stats, bio, more);
+    const art = playlistHero.querySelector(".playlist-detail-art");
+    playlistHero.replaceChildren(...(art ? [art] : []), meta);
+
+    const tab = (label: string, show: () => void) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("role", "tab");
+      button.textContent = label;
+      button.addEventListener("click", () => {
+        for (const other of Array.from(artistTabs.children)) other.setAttribute("aria-selected", String(other === button));
+        show();
+      });
+      return button;
+    };
+    let allSongs: SearchHit[] | null = null;
+    const loadSongs = async (offset: number) => {
+      const result = await window.tide.artistSongs(id, offset);
+      if (disposed || token !== artistToken) return;
+      if (!result.ok) { showSearchNote(result.message, true); return; }
+      const seen = new Set((allSongs ?? []).map((hit) => hit.id));
+      allSongs = [...(allSongs ?? []), ...result.hits.filter((hit) => !seen.has(hit.id))];
+      renderHits(allSongs);
+      viewTitle.textContent = `${artist.name} · 已载 ${allSongs.length} / ${artist.songCount || allSongs.length} 首`;
+      if (result.hasMore) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "text-button";
+        button.textContent = "加载更多歌曲";
+        button.addEventListener("click", () => { button.disabled = true; void loadSongs(allSongs?.length ?? 0); });
+        const row = document.createElement("li");
+        row.className = "hit-more";
+        row.append(button);
+        hits.append(row);
+      }
+    };
+    let albums = page.albums, albumsMore = page.albumsMore;
+    const renderAlbums = () => {
+      hits.replaceChildren();
+      const grid = document.createElement("li");
+      grid.className = "artist-album-grid";
+      for (const album of albums) {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "artist-album";
+        card.setAttribute("aria-label", `打开专辑 ${album.name}`);
+        const cover = document.createElement("span");
+        cover.className = "artist-album-art cover-slot";
+        paintPlaylistArt(cover, album.cover);
+        const title = document.createElement("span");
+        title.className = "artist-album-title";
+        title.textContent = album.name;
+        const info = document.createElement("span");
+        info.className = "artist-album-info";
+        const year = album.publishTime ? new Date(album.publishTime).getFullYear() : null;
+        info.textContent = [year, album.size ? `${album.size} 首` : ""].filter(Boolean).join(" · ");
+        card.append(cover, title, info);
+        card.addEventListener("click", () => void showDetail(album.name, () => window.tide.albumTracks(album.id), album.cover));
+        grid.append(card);
+      }
+      hits.append(grid);
+      if (!albums.length) { const empty = document.createElement("li"); empty.className = "library-note"; empty.textContent = "还没有专辑"; hits.append(empty); }
+      if (albumsMore) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "text-button";
+        button.textContent = "更多专辑";
+        button.addEventListener("click", async () => {
+          button.disabled = true;
+          const next = await window.tide.artistAlbums(id, albums.length);
+          if (disposed || token !== artistToken) return;
+          if (!next.ok) { button.disabled = false; showSearchNote(next.message, true); return; }
+          albums = [...albums, ...next.albums];
+          albumsMore = next.more && next.albums.length > 0;
+          renderAlbums();
+        });
+        const row = document.createElement("li");
+        row.className = "hit-more";
+        row.append(button);
+        hits.append(row);
+      }
+      viewTitle.textContent = `${artist.name} · ${albums.length} / ${artist.albumCount || albums.length} 张专辑`;
+    };
+    artistTabs.replaceChildren(
+      tab(`热门 ${page.hot.length}`, () => { renderHits(page.hot); viewTitle.textContent = `${artist.name} · 热门 ${page.hot.length} 首`; }),
+      tab(`全部单曲 ${artist.songCount || ""}`.trim(), () => { if (allSongs) renderHits(allSongs); else void loadSongs(0); }),
+      tab(`专辑 ${artist.albumCount || ""}`.trim(), renderAlbums),
+    );
+    artistTabs.firstElementChild?.setAttribute("aria-selected", "true");
+    for (const other of Array.from(artistTabs.children).slice(1)) other.setAttribute("aria-selected", "false");
+    if (!artistTabs.isConnected) hits.before(artistTabs);
+    artistTabs.hidden = false;
+    viewTitle.textContent = `${artist.name} · 热门 ${page.hot.length} 首`;
   };
 
   const openHits = async (load: () => Promise<SearchResult | ApiFailure>, label: string) => {
@@ -1348,7 +1513,8 @@ export function mountLibrary(root: HTMLElement): {
   const showSearchPage=()=>{currentTideId=null;sheet.hidden=true;home.element.hidden=true;proofHost.hidden=true;footprintPage.hidden=true;proof.stop();searchPage.hidden=false;searchPage.insertBefore(searchNote,searchMore);searchPage.insertBefore(hits,searchMore);showHome();setShellPage("search");markPage("search");};
   const paintSearch=()=>{const state=searchSession;if(!state)return;const rows=state.rows;
     searchTitle.textContent=`“${state.keywords}”的搜索结果${state.source==="netease"?"":" · "+sourceName(state.source)}`;
-    if(rows.kind==="artists")renderNamed(rows.artists,"没有找到歌手",row=>void showDetail(row.name,()=>window.tide.artistSongs(row.id),row.cover));
+    hits.dataset.kind=rows.kind;
+    if(rows.kind==="artists")renderNamed(rows.artists,"没有找到歌手",row=>void showArtist(row.id,row.name,row.cover));
     else if(rows.kind==="albums")renderNamed(rows.albums.map(row=>({...row,name:`${row.name} · ${row.artist}`})),"没有找到专辑",row=>void showDetail(row.name,()=>window.tide.albumTracks(row.id),row.cover));
     else {renderHits(rows.hits, undefined, true);showSearchNote(rows.hits.length?"":"没有找到歌曲",false);}
     const count=rows.kind==="artists"?rows.artists.length:rows.kind==="albums"?rows.albums.length:rows.hits.length;
