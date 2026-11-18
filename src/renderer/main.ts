@@ -169,7 +169,7 @@ async function applyAppearance(appearance:Appearance):Promise<void>{
  stopStageMirror=()=>window.removeEventListener('tide:lyric-stage-frame',forwardStageFrame);
  try{await loaded;}catch{if(generation===appearanceGeneration){clearThemeReveal();commitAppearance(appearance);nativeShell.ready();}return;}
  if(generation!==appearanceGeneration)return;
- const start=performance.now(),duration=appearance.performance==='vivid'?1800:1500;
+ const start=performance.now(),duration=appearance.performance==='vivid'?760:620;
  const draw=(now:number)=>{if(preview!==revealPreview)return;if(now-sceneLast>80){sceneLast=now;preview.contentWindow?.postMessage({type:"tide:preview-live",token,scene:themeSceneState(),font:document.querySelector("#tide-font-face")?.outerHTML??""},"*");}const t=Math.min(1,(now-start)/duration),target=Math.hypot(innerWidth,innerHeight)+4,radius=target*(1-Math.pow(1-t,1.35));preview.dataset.radius=String(radius);preview.dataset.target=String(target);preview.style.maskImage=`radial-gradient(circle at 0px 0px, #000 ${radius}px, transparent ${radius+1}px)`;
   if(t<1){revealFrame=requestAnimationFrame(draw);return;}
   const finish=async(state?:unknown)=>{if(generation!==appearanceGeneration)return;commitAppearance(appearance);await nativeShell.restoreVisualState(state);nativeShell.ready();await new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())));if(preview===revealPreview){preview.style.transition="opacity 120ms linear";preview.style.opacity="0";window.setTimeout(()=>{if(preview===revealPreview)clearThemeReveal();},140);}};
