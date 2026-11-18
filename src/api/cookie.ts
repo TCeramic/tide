@@ -28,6 +28,14 @@ export class CookieStore {
 
   constructor(private readonly filePath: string | null) {}
 
+  /** Changes whenever the stored cookie may have changed (file rewritten or memory updated). */
+  stamp(): string {
+    if (this.filePath) {
+      try { return String(fs.statSync(this.filePath).mtimeMs); } catch { return "none"; }
+    }
+    return this.memory ?? "none";
+  }
+
   read(): string | null {
     if (this.filePath == null) return this.memory;
     try {

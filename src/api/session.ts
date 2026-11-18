@@ -23,8 +23,14 @@ export class SessionError extends Error {
   }
 }
 
+const SESSION_TTL_MS = 60_000;
+const LIKED_TTL_MS = 5 * 60_000;
+
 export class SessionService {
   private likedCache: { at: number; ids: string[] } | null = null;
+  /** The last session for the stored cookie. Every page asked for it, and each build cost three upstream calls. */
+  private sessionCache: { at: number; cookie: string; stamp: string; value: SessionSnapshot } | null = null;
+  private sessionPending: Promise<SessionSnapshot> | null = null;
 
   constructor(
     private readonly store: CookieStore,
@@ -32,8 +38,24 @@ export class SessionService {
     private readonly communityLyrics?: (id: string) => Promise<LyricBundle | null>,
   ) {}
 
-  snapshot(): Promise<SessionSnapshot> {
-    return this.sessionFromStore();
+  snapshot(fresh = false): Promise<SessionSnapshot> {
+    const cookie = this.store.read() ?? "";
+    const cached = this.sessionCache;
+    if (!fresh && cached && cached.cookie === cookie && cached.stamp === this.store.stamp() && Date.now() - cached.at < SESSION_TTL_MS) return Promise.resolve(cached.value);
+    if (this.sessionPending) return this.sessionPending;
+    const pending = this.sessionFromStore().then((value) => {
+      if (value.state === "logged_in") this.sessionCache = { at: Date.now(), cookie: this.store.read() ?? "", stamp: this.store.stamp(), value };
+      else this.sessionCache = null;
+      return value;
+    }).finally(() => { if (this.sessionPending === pending) this.sessionPending = null; });
+    this.sessionPending = pending;
+    return pending;
+  }
+
+  /** Called after anything that changes who is signed in or what they own. */
+  private forgetSession(): void {
+    this.sessionCache = null;
+    this.likedCache = null;
   }
 
   async saveCookie(input: string): Promise<SessionSnapshot> {
@@ -46,11 +68,13 @@ export class SessionService {
       return snapshot("invalid", INVALID_LOGIN, null, []);
     }
     this.store.write(cookie);
+    this.forgetSession();
     return this.sessionFor(cookie, user);
   }
 
   logout(): SessionSnapshot {
     this.store.clear();
+    this.forgetSession();
     return snapshot("signed_out", "已退出登录", null, []);
   }
 
@@ -97,6 +121,7 @@ export class SessionService {
       };
     }
     this.store.write(cookie);
+    this.forgetSession();
     const session = await this.sessionFor(cookie, user);
     return { ok: true, code: 803, message, session };
   }
@@ -177,7 +202,7 @@ export class SessionService {
   async personalFm(): Promise<SearchHit[]> {
     const cookie = this.requireCookie();
     try {
-      return await this.withLiked(await this.netease.personalFm(cookie));
+      return await this.withLiked(this.netease.personalFm(cookie));
     } catch (error) {
       throw catalogFailure(error, "私人 FM 暂时没有拉到");
     }
@@ -245,7 +270,7 @@ export class SessionService {
   ): Promise<SearchHit[]> {
     if (!/^\d{1,20}$/.test(id)) throw new SessionError(400, "bad_id", "编号无效");
     try {
-      return await this.withLiked(await load(this.optionalCookie()));
+      return await this.withLiked(load(this.optionalCookie()));
     } catch (error) {
       throw catalogFailure(error, unavailable);
     }
@@ -257,7 +282,7 @@ export class SessionService {
     }
     const cookie = this.requireCookie();
     try {
-      return await this.withLiked(await this.netease.playlistTracks(id, cookie, offset));
+      return await this.withLiked(this.netease.playlistTracks(id, cookie, offset));
     } catch (error) {
       throw catalogFailure(error, "歌单暂时没有拉到");
     }
@@ -266,7 +291,7 @@ export class SessionService {
   async dailySongs(): Promise<SearchHit[]> {
     const cookie = this.requireCookie();
     try {
-      return await this.withLiked(await this.netease.dailySongs(cookie));
+      return await this.withLiked(this.netease.dailySongs(cookie));
     } catch (error) {
       throw catalogFailure(error, "每日推荐暂时没有拉到");
     }
@@ -285,7 +310,7 @@ export class SessionService {
     const cookie = this.requireCookie();
     try {
       const id = await this.netease.radarId(cookie);
-      return await this.withLiked(await this.netease.playlistTracks(id, cookie));
+      return await this.withLiked(this.netease.playlistTracks(id, cookie));
     } catch (error) {
       throw catalogFailure(error, "私人雷达暂时没有拉到");
     }
@@ -309,18 +334,17 @@ export class SessionService {
     if (!hasMusicU(cookie)) {
       return snapshot("invalid", "保存的 Cookie 里没有 MUSIC_U，请重新登录", null, []);
     }
+    // Refresh the token and check the login side by side; they used to run one after the other.
+    const [refreshed, user] = await Promise.all([
+      this.netease.refreshLogin(cookie).catch(() => null),
+      this.requireUser(cookie),
+    ]);
+    if (refreshed?.expired) return snapshot("invalid", EXPIRED_LOGIN, null, []);
     let active = cookie;
-    try {
-      const refreshed = await this.netease.refreshLogin(cookie);
-      if (refreshed.expired) return snapshot("invalid", EXPIRED_LOGIN, null, []);
-      if (refreshed.cookie && hasMusicU(refreshed.cookie)) {
-        this.store.write(refreshed.cookie);
-        active = refreshed.cookie;
-      }
-    } catch {
-      // A failed refresh must not hide a later login-status failure.
+    if (refreshed?.cookie && hasMusicU(refreshed.cookie)) {
+      this.store.write(refreshed.cookie);
+      active = refreshed.cookie;
     }
-    const user = await this.requireUser(active);
     if (!user) return snapshot("invalid", INVALID_LOGIN, null, []);
     return this.sessionFor(active, user);
   }
@@ -344,9 +368,11 @@ export class SessionService {
   private async knownLikedIds(): Promise<string[] | null> {
     const cookie = this.optionalCookie();
     if (!cookie) return null;
-    if (this.likedCache && Date.now() - this.likedCache.at < 15_000) return this.likedCache.ids;
+    if (this.likedCache && Date.now() - this.likedCache.at < LIKED_TTL_MS) return this.likedCache.ids;
     try {
-      const user = await this.netease.loginStatus(cookie);
+      // The cached session already knows the user; asking the server again cost a round trip.
+      const known = this.sessionCache?.cookie === cookie ? this.sessionCache.value.user : null;
+      const user = known ?? await this.netease.loginStatus(cookie);
       if (!user) return null;
       const ids = await this.netease.likedIds(user.id, cookie);
       this.likedCache = { at: Date.now(), ids };
@@ -356,10 +382,10 @@ export class SessionService {
     }
   }
 
-  private async withLiked(hits: SearchHit[]): Promise<SearchHit[]> {
-    const ids = await this.knownLikedIds();
-    if (!ids) return hits;
-    return markLiked(hits, ids);
+  private async withLiked(hits: SearchHit[] | Promise<SearchHit[]>): Promise<SearchHit[]> {
+    const [rows, ids] = await Promise.all([hits, this.knownLikedIds()]);
+    if (!ids) return rows;
+    return markLiked(rows, ids);
   }
 
   private optionalCookie(): string | null {

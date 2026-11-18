@@ -62,6 +62,7 @@ interface NcmModule {
   artist_songs(query: { id: string; limit?: number; cookie?: string }): Promise<unknown>;
   album(query: { id: string; cookie?: string }): Promise<unknown>;
   song_detail?(query: { ids: string; cookie?: string }): Promise<unknown>;
+  playlist_detail?(query: { id: string; cookie?: string }): Promise<unknown>;
 }
 
 export interface QrImage {
@@ -139,6 +140,25 @@ export function createNeteaseClient(injected?: NcmModule): NeteaseClient {
   // startup. Used as a library that step has to run here; injected test doubles skip it.
   const ready = injected ? Promise.resolve() : bootstrapNetease();
   const covers = new Map<string, string>();
+  const details = new Map<string, { at: number; cookie: string | null; pending: Promise<PlaylistDetail> }>();
+  const playlistDetail = (id: string, cookie: string | null): Promise<PlaylistDetail> => {
+    const cached = details.get(id);
+    if (cached && cached.cookie === cookie && Date.now() - cached.at < PLAYLIST_TTL_MS) return cached.pending;
+    const pending = module.playlist_detail!(withCookie({ id }, cookie)).then((result) => {
+      const playlist = asRecord(requireOk(result, "playlist_failed").playlist);
+      const body = bodyOf(result);
+      const ids = Array.isArray(playlist?.trackIds) ? playlist.trackIds.map((row) => String(asRecord(row)?.id ?? "")).filter((value) => /^\d{1,20}$/.test(value)) : [];
+      return {
+        ids,
+        tracks: Array.isArray(playlist?.tracks) ? playlist.tracks : [],
+        privileges: Array.isArray(body?.privileges) ? body.privileges : [],
+      };
+    });
+    details.set(id, { at: Date.now(), cookie, pending });
+    pending.catch(() => { if (details.get(id)?.pending === pending) details.delete(id); });
+    while (details.size > 8) details.delete(details.keys().next().value!);
+    return pending;
+  };
   const hydrateCovers = async (hits: SearchHit[], cookie: string | null): Promise<SearchHit[]> => {
     for (const hit of hits) if (hit.cover) covers.set(hit.id, hit.cover);
     const missing = [...new Set(hits.filter(hit => !hit.cover && !covers.has(hit.id)).map(hit => hit.id))];
@@ -203,6 +223,18 @@ export function createNeteaseClient(injected?: NcmModule): NeteaseClient {
     },
     async playlistTracks(id, cookie, offset = 0) {
       try {
+        if (module.playlist_detail && module.song_detail) {
+          // One detail call carries the first 1000 tracks with art and privileges; later
+          // pages of the same playlist are sliced from it, beyond that only the ids are reused.
+          const detail = await playlistDetail(id, cookie);
+          if (offset + 100 <= detail.tracks.length || detail.tracks.length >= detail.ids.length) {
+            const page = { body: { code: 200, songs: detail.tracks.slice(offset, offset + 100), privileges: detail.privileges.slice(offset, offset + 100) } };
+            return hydrateCovers(readPlaylistTracks(page).slice(0, 100), cookie);
+          }
+          const ids = detail.ids.slice(offset, offset + 100);
+          if (!ids.length) return [];
+          return hydrateCovers(readPlaylistTracks(await module.song_detail(withCookie({ ids: ids.join(",") }, cookie))).slice(0, 100), cookie);
+        }
         const hits = readPlaylistTracks(await module.playlist_track_all(withCookie({ id, limit: 100, offset }, cookie))).slice(0, 100);
         return hydrateCovers(hits, cookie);
       } catch (error) {
@@ -294,6 +326,7 @@ export function createNeteaseClient(injected?: NcmModule): NeteaseClient {
       }
     },
     async collectSong(playlistId, trackId, cookie) {
+      details.delete(playlistId);
       try {
         readCollect(await module.playlist_tracks(withCookie({
           op: "add",
@@ -742,6 +775,10 @@ export function isHttpUrl(value: string): boolean {
     return false;
   }
 }
+
+interface PlaylistDetail { ids: string[]; tracks: unknown[]; privileges: unknown[] }
+/** A playlist's detail stays fresh long enough to page through it without refetching. */
+const PLAYLIST_TTL_MS = 3 * 60_000;
 
 const LEGACY_BITRATE: Record<string, number> = { standard: 128000, exhigh: 320000, lossless: 999000, hires: 1999000 };
 

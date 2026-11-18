@@ -14,10 +14,17 @@ export async function loadTideToday(
   events: readonly ListenEvent[],
   recent: ReadonlySet<string> = new Set(),
 ): Promise<TideToday> {
-  const session = port == null ? null : await loopbackJson(port, "GET", "/session");
+  // Session (cached server-side) and the liked id list load together; the liked songs only
+  // serve as seeds and as "already yours", so their ids are enough.
+  const [session, likedBody] = port == null ? [null, null] : await Promise.all([
+    loopbackJson(port, "GET", "/session"),
+    loopbackJson(port, "GET", "/liked").catch(() => null),
+  ]);
   const target = likedTargetFromSession(session);
-  const liked = target.signedIn && target.playlistId ? await likedTracks(port, target.playlistId) : [];
-  const seeds = pickTideSeeds(events, liked.filter((hit) => hit.playable).map((hit) => hit.id));
+  const likedList = likedBody && typeof likedBody === "object" && Array.isArray((likedBody as { ids?: unknown }).ids)
+    ? ((likedBody as { ids: unknown[] }).ids.filter((id): id is string => typeof id === "string" && /^\d{1,20}$/.test(id)))
+    : [];
+  const seeds = pickTideSeeds(events, likedList);
 
   const similarBySeed: SearchHit[][] = [];
   let similarFailed = false;
@@ -29,7 +36,7 @@ export async function loadTideToday(
     }
   }
 
-  const likedIds = new Set(liked.map((hit) => hit.id));
+  const likedIds = new Set(likedList);
   const known = new Set([...recent, ...likedIds]);
   const freshSimilar = similarBySeed.flat().filter((hit) => !known.has(hit.id)).length;
   let daily: SearchHit[] = [];
@@ -50,12 +57,6 @@ export async function loadTideToday(
     }
   }
   return { ok: true, hits: list.hits, message: list.message };
-}
-
-async function likedTracks(port: number | null, playlistId: string): Promise<SearchHit[]> {
-  if (port == null) return [];
-  const body = await loopbackJson(port, "GET", `/playlist/tracks?id=${encodeURIComponent(playlistId)}`).catch(() => null);
-  return readTideHits(body);
 }
 
 function isOk(body: unknown): boolean {

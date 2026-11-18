@@ -45,6 +45,8 @@ export interface TideApiOptions {
   /** `undefined` reads TIDE_COOKIE_FILE. `null` keeps the cookie in memory. */
   cookieFile?: string | null;
   netease?: NeteaseClient;
+  /** Start the first session (and the NetEase signing bootstrap) as soon as the server exists. */
+  prewarm?: boolean;
 }
 
 /**
@@ -101,6 +103,7 @@ export function createTideApiServer(options: TideApiOptions = {}): http.Server {
   const streams = new Map<string, RelayedStream>();
   const sources = new SourceRegistry(new SourceStore(process.env.TIDE_SOURCES_FILE ?? null));
 
+  if (options.prewarm) setTimeout(() => { void session.snapshot().catch(() => undefined); }, 0);
   return http.createServer((req, res) => {
     void route(req, res, session, library, streams, sources).catch((error: unknown) => {
       if (res.headersSent) return;
@@ -153,7 +156,7 @@ async function route(
     return;
   }
   if (req.method === "GET" && pathname === "/session") {
-    writeJson(res, 200, await session.snapshot());
+    writeJson(res, 200, await session.snapshot(url.searchParams.get("fresh") === "1"));
     return;
   }
   if (req.method === "POST" && pathname === "/session/logout") {
@@ -650,7 +653,7 @@ function listenFromEnv(): void {
     process.exit(1);
   }
 
-  const server = createTideApiServer();
+  const server = createTideApiServer({ prewarm: true });
   server.on("error", (error: NodeJS.ErrnoException) => {
     process.stderr.write(`tide-api ${error.message}\n`);
     process.exit(1);
