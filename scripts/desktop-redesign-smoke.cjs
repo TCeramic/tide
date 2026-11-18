@@ -141,14 +141,14 @@ function makeFixtureData(port) {
         window.fixtureSetPlayback({ status: 'playing', index: 1 });
       });
       await page.reload();
-      await page.waitForFunction(() => document.querySelectorAll('.home-recent-play').length === 2);
-      assert.deepEqual(await page.locator('.home-recent-title').allTextContents(), ['潮汐回声', '海面上的风'], 'recent playback must survive a renderer restart in newest-first order');
+      await page.waitForFunction(() => document.querySelectorAll('.nt-recent-play').length === 2);
+      assert.deepEqual(await page.locator('.nt-recent-title').allTextContents(), ['潮汐回声', '海面上的风'], 'recent playback must survive a renderer restart in newest-first order');
       await page.waitForFunction(() => document.querySelector('.search button[type="submit"]')?.disabled === false);
     }
     await page.evaluate(({ shell: nextShell, mode: nextMode }) => window.tide.setAppearance({ shell: nextShell, lensMode: nextMode, latticeMode: nextMode, background: 'paper', performance: 'smooth', motion: 0, emblem: 'auto' }), { shell, mode });
     await page.waitForTimeout(350);
     if (process.env.TIDE_STAGE_FOCUSED === '1') {
-      await page.locator('.home-hero').evaluate(element => element.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+      await page.locator('.dock-cover').evaluate(element => element.dispatchEvent(new MouseEvent('click', { bubbles: true })));
       await page.waitForFunction(() => document.documentElement.dataset.view === 'playing');
       const trigger = page.locator('.lyric-options-trigger');
       const picker = page.getByRole('combobox', { name: '歌词舞台' });
@@ -195,18 +195,18 @@ function makeFixtureData(port) {
       await page.screenshot({ path: path.join(folder, `${name}.png`), animations: 'disabled' });
     };
     await take('home');
-    const covers = await page.locator('.home-hero-art, .home-playlist-art').evaluateAll(elements => elements.map(element => {
+    const covers = await page.locator('.nt-playlist-art').evaluateAll(elements => elements.map(element => {
       const rect = element.getBoundingClientRect(), parent = element.parentElement.getBoundingClientRect();
       return { width: rect.width, height: rect.height, clipped: rect.top < parent.top - 1 || rect.bottom > parent.bottom + 1 };
     }));
     assert.ok(covers.every(cover => cover.width >= 35 && Math.abs(cover.width - cover.height) < 2 && !cover.clipped), `home cover geometry: ${JSON.stringify(covers)}`);
     assert.equal(await page.locator('.home-inline-actions button, .home-hero-actions button, .home-lyrics, .home-footprint').count(), 0, 'duplicate cards and scattered action buttons should be removed');
-    await page.waitForFunction(() => document.querySelector('.home-discover-title')?.textContent === '海面上的风');
-    assert.ok(await page.locator('.home-discover-art img').getAttribute('src'), 'discovery uses the first recommendation artwork');
-    await page.locator('.home-discover').click();
+    await page.waitForFunction(() => document.querySelector('.nt-discover-title')?.textContent?.startsWith('海面上的风'));
+    assert.ok(await page.locator('.nt-discover-art img').getAttribute('src'), 'discovery uses the first recommendation artwork');
+    await page.locator('.nt-issue-cover').click();
     await page.waitForFunction(() => document.querySelector('.playlist-hero h2')?.textContent === '今日潮汐' && !document.querySelector('.browse-sheet')?.hidden);
     await page.locator('.tide-nav-item[data-page="home"]').click();
-    await page.locator('.home-proof').click();
+    await page.locator('.tide-nav-item[data-page="proof"]').click();
     await page.waitForFunction(() => !document.querySelector('.proof-host')?.hidden);
     await page.locator('.tide-nav-item[data-page="home"]').click();
     await page.locator('.home-grid').evaluate(element => { element.scrollTop = 0; element.dispatchEvent(new Event('scroll')); });
@@ -312,7 +312,7 @@ function makeFixtureData(port) {
     await take('proof');
 
     await page.locator('.tide-nav-item[data-page="home"]').click();
-    await page.locator('.home-hero').evaluate(element => element.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await page.locator('.dock-cover').evaluate(element => element.dispatchEvent(new MouseEvent('click', { bubbles: true })));
     await page.waitForFunction(() => document.documentElement.dataset.view === 'playing');
     await page.waitForTimeout(350);
     await take('playing');
@@ -362,7 +362,7 @@ function makeFixtureData(port) {
         window.__desktopSmokeStageErrors.push(event.detail?.message ?? String(event.detail));
       });
     });
-    assert.deepEqual(await stageSelect.locator('option').evaluateAll(options => options.map(option => [option.value, option.textContent])), [['', '常规'], ['sonnet', '商籁'], ['tempera', '凝彩'], ['lumiere', '绘光'], ['hanabi', '花火'], ['pixel-bit', '像素信号']]);
+    assert.deepEqual(await stageSelect.locator('option').evaluateAll(options => options.map(option => [option.value, option.textContent])), [['', '常规'], ['sonnet', '商籁'], ['tempera', '凝彩'], ['lumiere', '绘光'], ['hanabi', '花火'], ['pixel-bit', '像素信号'], ['particle-tide', '粒子潮']]);
     assert.equal(await page.locator('script[data-tide-lyric-stage-engine]').count(), 0, 'stage engine must remain unloaded until a style is selected');
     if (!stageFallbackChecked) {
       await page.route('**/lyric-stage-engine.js', route => route.abort('failed'));
@@ -391,14 +391,14 @@ function makeFixtureData(port) {
       assert.equal(await page.locator('script[data-tide-lyric-stage-engine]').count(), 1, 'stage bundle should load once after selection');
       assert.equal(await page.locator('.lyric-list').evaluate(element => getComputedStyle(element).display), 'none', 'the stage replaces the duplicate lyric list');
       await page.waitForFunction(() => window.__desktopSmokeStageFrames.length > 0);
-      await page.getByRole('button', { name: '翻译', exact: true }).click();
-      await page.waitForFunction(() => document.querySelector('.lyric-tools button[aria-pressed="true"]')?.textContent === '翻译');
+      await page.getByRole('combobox', { name: '歌词内容' }).selectOption('translation');
+      await page.waitForFunction(() => document.querySelector('.lyric-view-picker select')?.value === 'translation');
       assert.ok(await page.locator('.lyrics-reading').evaluate(element => element.classList.contains('has-lyric-stage')), 'translation view should keep the selected stage active');
       await stageTrigger.click();
-      await page.getByRole('button', { name: '罗马音', exact: true }).click();
-      await page.waitForFunction(() => !document.querySelector('.lyrics-reading')?.classList.contains('has-lyric-stage') && document.querySelector('.lyrics-line')?.textContent === '这首没有罗马音');
+      await page.getByRole('combobox', { name: '歌词内容' }).selectOption('romaji');
+      await page.waitForFunction(() => !document.querySelector('.lyrics-reading')?.classList.contains('has-lyric-stage') && document.querySelector('.lyrics-line')?.textContent === '这首没有音译');
       await stageTrigger.click();
-      await page.getByRole('button', { name: '双语', exact: true }).click();
+      await page.getByRole('combobox', { name: '歌词内容' }).selectOption('both');
       await page.waitForFunction(() => document.querySelector('.lyrics-reading')?.classList.contains('has-lyric-stage'));
       await stageTrigger.click();
       await page.waitForFunction(() => window.__desktopSmokeStageFrames.length > 0);
