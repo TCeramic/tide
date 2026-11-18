@@ -2,6 +2,7 @@ import { toLumiLines } from "./lines";
 import type { LumiLine } from "./engine";
 import type { LyricStageErrorHandler, LyricStageHandle, LyricStageState } from "./index";
 import { sampleAudioReactivity } from "../audio-reactivity";
+import { isRenderingActive } from "../render-activity";
 
 const GRID = 40;
 const SERIF = "'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', serif";
@@ -214,7 +215,8 @@ export function mountParticleTideStage(parent: HTMLElement, initial: LyricStageS
   const safeRender = (force = false) => { try { render(force); } catch (error) { onError?.(error); } };
   // The tide and the loose particles keep moving between position updates while playing.
   let raf = 0;
-  const tick = () => { raf = 0; if (destroyed || !visible) return; safeRender(); if (state.playing) raf = requestAnimationFrame(tick); };
+  // Stops while the window is hidden or minimised; the next position update restarts it.
+  const tick = () => { raf = 0; if (destroyed || !visible || !isRenderingActive()) return; safeRender(); if (state.playing) raf = requestAnimationFrame(tick); };
   const resize = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => safeRender(true)) : null;
   resize?.observe(parent);
   safeRender(true);

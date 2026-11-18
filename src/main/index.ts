@@ -599,7 +599,13 @@ app.whenReady().then(async () => {
 
   if (quitting) return;
   await publishHealth();
+  // Every 2 s while the window is on screen; every 20 s from the tray or when minimised.
+  let lastHealth = Date.now();
   healthTimer = setInterval(() => {
+    const win = mainWindow;
+    const seen = Boolean(win && !win.isDestroyed() && win.isVisible() && !win.isMinimized());
+    if (!seen && Date.now() - lastHealth < 20_000) return;
+    lastHealth = Date.now();
     void publishHealth();
   }, 2000);
 
