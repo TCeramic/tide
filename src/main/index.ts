@@ -4,6 +4,7 @@ import { TidePlaylistStore } from "./tide-playlists";
 import { attachTidePlaylists } from "./tide-playlist-host";
 import { app, BrowserWindow, dialog, Menu, Tray, globalShortcut, ipcMain, nativeImage } from "electron";
 import { TodayStore } from "./today-store";
+import { QueueStore } from "./queue-store";
 import { titleBarChrome, windowBackground } from "../core/titlebar";
 import fs from "node:fs";
 import path from "node:path";
@@ -54,6 +55,8 @@ let detachSession: (() => void) | null = null;
 let commandServer: RunningCommandServer | null = null;
 let settingsStore: SettingsStore | null = null;
 let healthTimer: ReturnType<typeof setInterval> | null = null;
+let queueStore: QueueStore | null = null;
+let queueCheckpoint: ReturnType<typeof setInterval> | null = null;
 let quitting = false;
 let runHardware: (source: MediaSource, action: unknown) => void = () => undefined;
 let mediaNotice: string | null = null;
@@ -283,6 +286,9 @@ function pushAppearance(): void {
 function shutdown(): void {
   if (quitting) return;
   quitting = true;
+  // Save the exact queue and position before anything is torn down.
+  if (queueCheckpoint) { clearInterval(queueCheckpoint); queueCheckpoint = null; }
+  queueStore?.flush(machine.getState());
   stopApi();
   const bus = commandServer;
   commandServer = null;
@@ -317,9 +323,20 @@ app.whenReady().then(async () => {
   const mini=attachMiniPlayer({file:path.join(app.getPath("userData"),"mini-player.json"),machine,cue:desk.getCue,performance:()=>settings.read().performance,showMain:()=>restoreMain()});closeMini=mini.close;
   const listenLog = new ListenLog(path.join(app.getPath("userData"), "listen-log.json"));
   machine.setVolume(settings.read().volume);
+  // Bring back the queue from the last exit (paused) and keep saving it as it changes.
+  queueStore = new QueueStore(path.join(app.getPath("userData"), "playback-queue.json"));
+  const saved = queueStore.read();
+  const restored = saved ? machine.restore(saved) : null;
+  const resumeAt = restored && restored.index >= 0 ? { trackId: restored.queue[restored.index]!.id, positionMs: restored.positionMs } : null;
   const playback = attachPlayback(() => mainWindow, machine, () => apiPort, (volume) => {
     settings.write({ volume });
-  }, listenLog, () => settings.read().quality, new TodayStore(path.join(app.getPath("userData"), "tide-today.json")));
+  }, listenLog, () => settings.read().quality, new TodayStore(path.join(app.getPath("userData"), "tide-today.json")), resumeAt);
+  const store = queueStore;
+  for (const name of ["queue", "track-change", "play", "pause", "seek"] as const) {
+    machine.events.on(name, () => store.schedule(machine.getState()));
+  }
+  // The audio clock moves the position without events; checkpoint it while playing.
+  queueCheckpoint = setInterval(() => { if (machine.getState().status === "playing") store.schedule(machine.getState()); }, 10_000);
   const libraryFile = path.join(app.getPath("userData"), "local-library.json");
   const backdropFile = path.join(app.getPath("userData"), "backdrop");
   ipcMain.handle(Ipc.localList, () => new LocalLibrary(libraryFile).list());
@@ -619,6 +636,8 @@ app.on("window-all-closed", () => {
 });
 
 app.on("before-quit", () => {
+  if (queueCheckpoint) { clearInterval(queueCheckpoint); queueCheckpoint = null; }
+  queueStore?.flush(machine.getState());
   quitting = true;
   tray?.destroy(); tray = null;
   closeDesk();closeMini();

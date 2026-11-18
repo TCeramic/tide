@@ -44,6 +44,20 @@ export class PlaybackMachine {
   /** Small visual windows never need to clone the full queue on every lyric tick. */
   nowPlaying():Omit<PlaybackSnapshot,"queue">&{track:Track|null}{const {queue,...state}=this.snapshot;return {...state,track:queue[state.index]?cloneTrack(queue[state.index]):null};}
 
+  /**
+   * Bring back the queue saved at the last exit, paused, without emitting events: nothing is
+   * loaded or played until the user presses play.
+   */
+  restore(saved: { queue: readonly Track[]; index: number; positionMs: number; repeat: RepeatMode; shuffle: boolean; explore: boolean }): PlaybackSnapshot {
+    const queue = saved.queue.map(cloneTrack);
+    if (!queue.length) return this.getState();
+    const index = clamp(Math.trunc(saved.index), 0, queue.length - 1);
+    const duration = queue[index]!.durationMs;
+    const positionMs = clamp(saved.positionMs, 0, duration > 0 ? Math.max(0, duration - 1000) : saved.positionMs);
+    this.snapshot = { ...this.snapshot, status: "paused", queue, index, positionMs, error: null, repeat: saved.repeat, shuffle: saved.shuffle, explore: saved.explore };
+    return this.getState();
+  }
+
   getState(): PlaybackSnapshot {
     return {
       ...this.snapshot,

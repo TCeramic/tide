@@ -54,6 +54,8 @@ export function attachPlayback(
   listenLog?: ListenLog,
   getQuality?: () => string,
   todayStore = new TodayStore(),
+  /** The track and position restored from the last exit; the first play continues there. */
+  resumeAt: { trackId: string; positionMs: number } | null = null,
 ): { detach: () => void; control: PlaybackControl } {
   let generation = 0;
   let currentMedia: { trackId: string; url: string } | null = null;
@@ -153,11 +155,19 @@ export function attachPlayback(
     currentMedia = { trackId: track.id, url: media.url };
     sendMedia(track.id, media.url);
     const loaded = machine.completeLoad();
+    // A restored session continues where it stopped; the seek lands after the media cue so
+    // the renderer applies it once the audio's metadata is in.
+    if (resumeAt && resumeAt.trackId === track.id) {
+      const at = resumeAt.positionMs;
+      resumeAt = null;
+      if (at > 1500) return publish(machine.seek(at));
+    }
     if (loaded.status === "playing") remember("play", track);
     return loaded;
   }
 
   const goTo = (index: number): Promise<PlaybackSnapshot> => {
+    resumeAt = null;
     recommendationVersion++; inspiredKey = "";
     const before = machine.getState();
     const forward = Number.isInteger(index) && index > before.index && index < before.queue.length;
@@ -198,6 +208,7 @@ export function attachPlayback(
       return snapshot;
     },
     queue: (request) => {
+      resumeAt = null;
       const parsed = parseQueueRequest(request);
       if (!parsed) return null;
       resetSource(parsed.queue.map(track => ({ ...track, playable: true })));
@@ -206,6 +217,7 @@ export function attachPlayback(
     },
     track: (index) => goTo(index),
     playHits: (hits, index, cursor) => {
+      resumeAt = null;
       const parsed = parseHits(hits);
       if (!parsed || typeof index !== "number") return Promise.resolve(null);
       const queued = queueFromHits(parsed, index);
