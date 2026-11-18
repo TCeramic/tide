@@ -51,3 +51,14 @@ test("translations and romanization attach only to nearby timestamps", () => {
   assert.equal(line.translation, "translation");
   assert.equal(line.romanization, "romaji");
 });
+
+test("turns an instrumental track into LumiSynth's virtual staff lines", () => {
+  const credit = { timeMs: 0, text: "作曲 : 某人" };
+  const marker = { timeMs: 1000, text: "纯音乐，请欣赏" };
+  const lines = toLumiLines({ yrc: [], original: [credit, marker], translation: [], romanization: [] }, 30_000);
+  assert.equal(lines.length, 4);
+  assert.deepEqual(lines.map(line => line.fullText), ["♪", "♪", "♪", "♪"]);
+  assert.equal(lines[1]!.startTime, 8);
+  assert.equal(toLumiLines({ yrc: [], original: [], translation: [], romanization: [] }).length, 60);
+  assert.equal(toLumiLines({ yrc: [], original: [{ timeMs: 0, text: "真正的歌词" }], translation: [], romanization: [] })[0]!.fullText, "真正的歌词");
+});

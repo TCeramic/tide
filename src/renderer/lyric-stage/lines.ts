@@ -1,4 +1,4 @@
-import type { LyricLine } from "../../core/lyrics";
+import { isCreditLine, isInstrumentalLyric, type LyricLine } from "../../core/lyrics";
 import type { YrcLine } from "../../shared/contract";
 import type { LumiLine } from "./engine";
 
@@ -99,7 +99,25 @@ function lineEnd(startMs: number, nextStartMs: number | undefined, authoredDurat
 }
 
 /** Convert Tide's timed YRC/LRC rows to LumiSynth's seconds-based original Line model. */
+/**
+ * LumiSynth's own instrumental lyric (core/lyrics/load.ts buildInstrumentalLines): one ♪ every
+ * 8 s held for 6 s. Packs recognise it and play their lyric-free choreography (商籁's staff,
+ * 凝彩's bridge shots) instead of typesetting a placeholder sentence.
+ */
+export function instrumentalLines(durationMs?: number): LumiLine[] {
+  const seconds = durationMs && durationMs > 0 ? durationMs / 1_000 : 0;
+  const count = seconds > 0 ? Math.max(1, Math.ceil(seconds / 8)) : 60;
+  return Array.from({ length: count }, (_, i): LumiLine => ({ startTime: i * 8, endTime: i * 8 + 6, fullText: "♪", words: [] }));
+}
+
+/** No lyric, or only NetEase's 「纯音乐，请欣赏」 plus credit lines. */
+export function isInstrumental(rows: StageLyricRows): boolean {
+  const texts = (rows.yrc.length ? rows.yrc : rows.original).map(row => row.text.trim()).filter(Boolean);
+  return texts.every(text => isInstrumentalLyric(text) || isCreditLine(text));
+}
+
 export function toLumiLines(rows: StageLyricRows, durationMs?: number): LumiLine[] {
+  if (isInstrumental(rows)) return instrumentalLines(durationMs);
   const hasYrc = rows.yrc.length > 0;
   const sourceRows = hasYrc
     ? rows.yrc.map(row => ({ timeMs: row.timeMs, text: row.text, durationMs: row.durationMs, words: row.words }))
