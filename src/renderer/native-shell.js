@@ -235,8 +235,11 @@ export function mountNativeShell(root) {
     } else stopLens();
     if (next.shell === "lattice") {
       cursor ||= mountCursor(); cursor.sync?.(next);
-      if (points && pointTier !== next.performance) { points.destroy(); points = null; }
-      if (!points) {
+      // 夜航期刊: the page background is one quiet cover-colour field; the GPU point field
+      // (sphere, orbits, TIDE hero) only runs when explicitly asked for.
+      const wantPoints = document.documentElement.dataset.pointField === "on";
+      if (points && (!wantPoints || pointTier !== next.performance)) { points.destroy(); points = null; }
+      if (wantPoints && !points) {
         try { points = mountPointField(root, next.performance); pointTier = next.performance; }
         catch (error) {
           root.dataset.nativeFallback = "lattice";

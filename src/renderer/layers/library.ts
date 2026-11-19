@@ -384,6 +384,9 @@ export function mountLibrary(root: HTMLElement): {
     setIcon(navToggle, expanded ? "ChevronLeft" : "ChevronRight", expanded ? ChevronLeft : ChevronRight, ICON_SIZE.row);
   };
   navToggle.addEventListener("click", () => setNavExpanded(primaryNav.dataset.expanded !== "true"));
+  // 夜航期刊: the island always shows its labels; the collapse toggle is retired.
+  setNavExpanded(true);
+  navToggle.hidden = true;
   const brand = document.createElement("button");
   brand.type = "button";
   brand.className = "tide-brand";
@@ -634,10 +637,11 @@ export function mountLibrary(root: HTMLElement): {
       showHome();setShellPage("proof");markPage("proof");
       proof.show(playlists, (lastQueue?.queue ?? []).map(track => ({ ...track, playable: true })));
     },
-    onPlayTide: () => {
+    onPlayTide: (startId) => {
       const start = (rows: SearchHit[]) => {
         const playable = rows.filter((hit) => hit.playable);
-        if (playable.length) void window.tide.playHits(playable, 0);
+        const index = startId ? Math.max(0, playable.findIndex((hit) => hit.id === startId)) : 0;
+        if (playable.length) void window.tide.playHits(playable, index);
         else showSearchNote("今日潮汐暂时没有可播放的歌曲", true);
       };
       if (todayRows.length) { start(todayRows); return; }
@@ -646,6 +650,18 @@ export function mountLibrary(root: HTMLElement): {
         todayRows = result.hits.slice(0, 20);
         start(todayRows);
       });
+    },
+    onRefreshTide: async () => {
+      try {
+        const result = await window.tide.tideToday(true);
+        if (disposed) return;
+        const rows = result.ok ? result.hits.slice(0, 20) : [];
+        if (!rows.length) { showSearchNote(result.ok ? "暂时没有新的可用歌曲，已保留当前列表" : result.message, true); return; }
+        const currentId = lastQueue?.queue[lastQueue.index]?.id;
+        if (currentId && todayRows.some((hit) => hit.id === currentId)) await window.tide.replaceUpcoming(rows);
+        todayRows = rows;
+        home.setDiscover(rows.length, result.message ?? "", rows[0], rows);
+      } catch { showSearchNote("刷新失败，已保留当前列表", true); }
     },
     onLocal: () => { void showLocalLibrary(); },
     onFootprint: () => showFootprint(),
@@ -1450,7 +1466,7 @@ export function mountLibrary(root: HTMLElement): {
       todayRows = rows;
       showCatalog(rows, "今日潮汐");
       showSearchNote(result.message ?? "今日潮汐 · 探索", false);
-      home.setDiscover(rows.length, rows[0] ? `${rows[0].title} · ${rows[0].artist}` : "暂时没有可用歌曲", rows[0]);
+      home.setDiscover(rows.length, rows[0] ? `${rows[0].title} · ${rows[0].artist}` : "暂时没有可用歌曲", rows[0], rows);
     } catch { showSearchNote("刷新失败，已保留当前列表", true); }
     finally { opening = false; tideButton.disabled = false; tideRefresh.disabled = false; }
   };
@@ -1461,7 +1477,7 @@ export function mountLibrary(root: HTMLElement): {
     if (disposed) return;
     todayRows = list.hits.slice(0, 20);
     const first = todayRows[0];
-    home.setDiscover(todayRows.length, first ? `${first.title} · ${first.artist}` : (list.message ?? ""), first);
+    home.setDiscover(todayRows.length, first ? `${first.title} · ${first.artist}` : (list.message ?? ""), first, todayRows);
     if (!tideRefresh.hidden) showCatalog(todayRows, "今日潮汐");
   });
 
@@ -1622,7 +1638,7 @@ export function mountLibrary(root: HTMLElement): {
           if (!result.ok || disposed) return;
           const first = result.hits[0];
           todayRows = result.hits.slice(0, 20);
-          home.setDiscover(result.hits.length, first ? `${first.title} · ${first.artist}` : (result.message ?? ""), first);
+          home.setDiscover(result.hits.length, first ? `${first.title} · ${first.artist}` : (result.message ?? ""), first, todayRows);
         });
         void window.tide.localTracks().then((hits) => {
           if (!disposed) home.setLocal(hits);

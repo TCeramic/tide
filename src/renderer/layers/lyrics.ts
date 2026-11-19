@@ -92,7 +92,9 @@ export function mountLyrics(root: HTMLElement): {
   list.addEventListener("touchstart", suspendFollow, { passive: true });
   list.addEventListener("keydown", event => { if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End"].includes(event.key)) suspendFollow(); });
 
-  art.append(artCover, kicker, title, artist);
+  // 夜航期刊: no ornament between the cover and the title.
+  void kicker;
+  art.append(artCover, title, artist);
   const options=iconButton("歌词选项","MoreHorizontal",MoreHorizontal,ICON_SIZE.control);options.classList.add("lyric-options-trigger");options.setAttribute("aria-expanded","false");
   const optionsPanel=document.createElement("div");optionsPanel.className="lyric-options-panel";optionsPanel.hidden=true;
   const stagePickerLabel=document.createElement("label");stagePickerLabel.className="lyric-stage-picker";stagePickerLabel.textContent="歌词舞台";

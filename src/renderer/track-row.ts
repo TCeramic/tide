@@ -184,7 +184,17 @@ export function fillTrackList(
       const total = Math.round(hit.durationMs / 1000);
       length.textContent = `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
     }
-    item.append(art, play, main, album, length, like, collectShortcut, shareShortcut, more);
+    // 夜航期刊 row: number, cover (turns into the play button on hover), title, album, length;
+    // like / collect / more appear on hover. Share stays in the 更多 menu.
+    const number = document.createElement("span");
+    number.className = "hit-index";
+    number.textContent = String(index + 1).padStart(2, "0");
+    play.classList.add("hit-cover-play");
+    const artWrap = document.createElement("span");
+    artWrap.className = "hit-art";
+    artWrap.append(art, play);
+    void shareShortcut;
+    item.append(number, artWrap, main, album, length, like, collectShortcut, more);
     list.append(item);
   });
 }

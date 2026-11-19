@@ -19,7 +19,7 @@ window.addEventListener("message", async event => {
  document.querySelectorAll(".native-popup-layer").forEach(el=>el.remove());
  document.querySelectorAll(".native-point-range").forEach(el=>{const input=el.querySelector("input");if(input)el.replaceWith(input);else el.remove();});
  const d=document.documentElement.dataset;d.shell=a.shell;d.theme=a.theme;d.colorMode=a.shell==="lattice"?a.latticeMode??"dark":a.lensMode??"light";d.background=a.background;d.emblem=a.emblem??"auto";d.performance=a.performance;d.renderActive="true";d.themePreview="true";
- const stopCovers=installCoverHalftones(root,".lyrics-cover, .nt-discover-art, .nt-recent-art, .nt-playlist-art");
+ const stopCovers=installCoverHalftones(root,".lyrics-cover, .ni-first-art, .ni-row-art, .ni-card-art");
  window.addEventListener("pagehide",stopCovers,{once:true});
  const values:Record<string,string>={"设计系统":a.shell,"明暗模式":d.colorMode!,"性能":a.performance,"背景":a.background,"TIDE 标识材质":a.emblem??"auto","字体":a.fontPreset};
  syncPreviewChoices(values);

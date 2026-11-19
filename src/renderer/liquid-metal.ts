@@ -5,7 +5,7 @@ export function mountLiquidMetal(root:HTMLElement){
  const host=document.createElement('div');host.className='liquid-metal-emblem';host.setAttribute('aria-label','TIDE 液态金属');root.append(host);
  let mount:ShaderMount|null=null,current:Appearance|null=null,frame=0,timer=0,scrollFrame=0,phase=0,last=0,dead=false;
  const home=root.querySelector<HTMLElement>('.home-grid');
- function visible(){return !dead&&Boolean(current?.emblem==='liquid-metal'||(current?.shell==='lens'&&(document.documentElement.dataset.mobile==='true'||document.documentElement.dataset.view!=='playing')))&&(document.documentElement.dataset.view==='playing'||!home?.hidden)&&isRenderingActive();}
+ function visible(){return !dead&&Boolean(current?.emblem==='liquid-metal'&&(document.documentElement.dataset.mobile==='true'||document.querySelector('.home-wordmark,.lyrics-cover')))&&(document.documentElement.dataset.view==='playing'||!home?.hidden)&&isRenderingActive();}
  function stop(){cancelAnimationFrame(frame);clearTimeout(timer);frame=timer=0;last=0;}
  function tick(now:number){frame=0;if(!visible())return;phase+=last?Math.min(80,now-last)*.45:0;last=now;mount?.setFrame(phase);if(current?.performance!=='smooth'&&current?.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches)timer=window.setTimeout(()=>{timer=0;frame=requestAnimationFrame(tick);},33);}
  function place(slot:DOMRect,origin:DOMRect,width:number,height:number,topbar?:DOMRect,dock?:DOMRect){

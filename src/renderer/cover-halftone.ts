@@ -10,7 +10,7 @@ const MAX_OUTPUT = 1024;
 const STYLE_KEY = "tide.desktop.pixel-covers.v1";
 const STYLE_EVENT = "tide:pixel-cover-style";
 export function isCoverStyleEnabled(): boolean {
-  try { return localStorage.getItem(STYLE_KEY) !== "off"; } catch { return true; }
+  try { return localStorage.getItem(STYLE_KEY) === "on"; } catch { return false; }
 }
 export function setCoverStyleEnabled(enabled: boolean): void {
   try { localStorage.setItem(STYLE_KEY, enabled ? "on" : "off"); } catch { /* Keep the UI usable without storage. */ }
@@ -50,7 +50,7 @@ export function installCoverHalftone(host: HTMLElement): () => void {
   const refresh = () => {
     if (disposed) return;
     const root = document.documentElement;
-    const enabled = root.dataset.pixelCovers ? root.dataset.pixelCovers !== "off" : isCoverStyleEnabled();
+    const enabled = root.dataset.pixelCovers ? root.dataset.pixelCovers === "on" : isCoverStyleEnabled();
     if (root.dataset.mobile === "true" || root.dataset.shell !== "lattice" || !enabled) { removeCanvas(); return; }
     const image = host.querySelector<HTMLImageElement>("img");
     if (boundImage !== image) {

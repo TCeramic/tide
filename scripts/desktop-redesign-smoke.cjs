@@ -141,8 +141,8 @@ function makeFixtureData(port) {
         window.fixtureSetPlayback({ status: 'playing', index: 1 });
       });
       await page.reload();
-      await page.waitForFunction(() => document.querySelectorAll('.nt-recent-play').length === 2);
-      assert.deepEqual(await page.locator('.nt-recent-title').allTextContents(), ['潮汐回声', '海面上的风'], 'recent playback must survive a renderer restart in newest-first order');
+      await page.waitForFunction(() => document.querySelectorAll('.ni-recent .ni-card').length === 2);
+      assert.deepEqual(await page.locator('.ni-recent .ni-card-title').allTextContents(), ['潮汐回声', '海面上的风'], 'recent playback must survive a renderer restart in newest-first order');
       await page.waitForFunction(() => document.querySelector('.search button[type="submit"]')?.disabled === false);
     }
     await page.evaluate(({ shell: nextShell, mode: nextMode }) => window.tide.setAppearance({ shell: nextShell, lensMode: nextMode, latticeMode: nextMode, background: 'paper', performance: 'smooth', motion: 0, emblem: 'auto' }), { shell, mode });
@@ -195,15 +195,16 @@ function makeFixtureData(port) {
       await page.screenshot({ path: path.join(folder, `${name}.png`), animations: 'disabled' });
     };
     await take('home');
-    const covers = await page.locator('.nt-playlist-art').evaluateAll(elements => elements.map(element => {
+    const covers = await page.locator('.ni-library .ni-card-art').evaluateAll(elements => elements.map(element => {
       const rect = element.getBoundingClientRect(), parent = element.parentElement.getBoundingClientRect();
       return { width: rect.width, height: rect.height, clipped: rect.top < parent.top - 1 || rect.bottom > parent.bottom + 1 };
     }));
     assert.ok(covers.every(cover => cover.width >= 35 && Math.abs(cover.width - cover.height) < 2 && !cover.clipped), `home cover geometry: ${JSON.stringify(covers)}`);
     assert.equal(await page.locator('.home-inline-actions button, .home-hero-actions button, .home-lyrics, .home-footprint').count(), 0, 'duplicate cards and scattered action buttons should be removed');
-    await page.waitForFunction(() => document.querySelector('.nt-discover-title')?.textContent?.startsWith('海面上的风'));
-    assert.ok(await page.locator('.nt-discover-art img').getAttribute('src'), 'discovery uses the first recommendation artwork');
-    await page.locator('.nt-issue-cover').click();
+    await page.waitForFunction(() => document.querySelector('.ni-first-title')?.textContent?.startsWith('海面上的风') && document.querySelectorAll('.ni-today .ni-row').length > 0);
+    assert.ok(await page.locator('.ni-first-art img').getAttribute('src'), 'discovery uses the first recommendation artwork');
+    assert.equal(await page.locator('.native-point-field, .home-wordmark').count(), 0, '夜航期刊 keeps one background layer and no TIDE wordmark on the home page');
+    await page.locator('.ni-actions .ni-secondary').click();
     await page.waitForFunction(() => document.querySelector('.playlist-hero h2')?.textContent === '今日潮汐' && !document.querySelector('.browse-sheet')?.hidden);
     await page.locator('.tide-nav-item[data-page="home"]').click();
     await page.locator('.tide-nav-item[data-page="proof"]').click();
@@ -215,14 +216,14 @@ function makeFixtureData(port) {
     if (scrollMetrics.scrollHeight > scrollMetrics.clientHeight) {
       const logoSelector = shell === 'lens' ? '.liquid-metal-emblem' : '.native-point-hero';
       const beforeScroll = await page.locator('.home-grid').evaluate((element, selector) => {
-        const slot = element.querySelector('.home-wordmark')?.getBoundingClientRect();
+        const slot = element.querySelector('.ni-masthead')?.getBoundingClientRect();
         const logo = document.querySelector(selector);
         return { slotTop: slot?.top ?? null, logoTop: logo ? parseFloat(logo.style.top) : null, logoPresent: Boolean(logo) };
       }, logoSelector);
       await page.locator('.home-grid').evaluate(element => { element.scrollTop = 180; element.dispatchEvent(new Event('scroll')); });
       await page.waitForTimeout(180);
       const afterScroll = await page.locator('.home-grid').evaluate((element, selector) => {
-        const slot = element.querySelector('.home-wordmark')?.getBoundingClientRect();
+        const slot = element.querySelector('.ni-masthead')?.getBoundingClientRect();
         const logo = document.querySelector(selector);
         return { slotTop: slot?.top ?? null, logoTop: logo ? parseFloat(logo.style.top) : null, logoPresent: Boolean(logo) };
       }, logoSelector);
@@ -239,16 +240,14 @@ function makeFixtureData(port) {
     await take('home-scroll');
     await page.locator('.home-grid').evaluate(element => { element.scrollTop = 0; element.dispatchEvent(new Event('scroll')); });
 
-    const toggle = page.locator('.tide-nav-toggle');
-    await toggle.click();
-    await page.waitForFunction(() => document.querySelector('.tide-nav')?.getAttribute('aria-expanded') === 'true' || document.querySelector('.tide-nav-toggle')?.getAttribute('aria-expanded') === 'true');
+    // The island always shows its labels; there is no collapse toggle any more.
+    assert.equal(await page.locator('.tide-nav-toggle').isVisible(), false);
+    assert.ok(await page.locator('.tide-nav-item .tide-nav-label').evaluateAll(labels => labels.every(label => getComputedStyle(label).display !== 'none' && label.getBoundingClientRect().width > 0)), 'navigation labels are visible');
     const navLabels = await page.locator('.tide-nav-item').evaluateAll(items => items.map(item => ({ text: item.textContent.trim(), label: item.querySelector('.tide-nav-label')?.textContent.trim() })));
     assert.ok(navLabels.every(item => item.text === item.label), JSON.stringify(navLabels));
     await page.locator('.tide-nav-item[data-page="explore"]').focus();
     await page.keyboard.press('End');
     assert.equal(await page.evaluate(() => document.activeElement?.dataset.page), 'footprint', 'End should move focus to the last primary navigation item');
-    await page.keyboard.press('Escape');
-    await page.waitForFunction(() => document.querySelector('.tide-nav-toggle')?.getAttribute('aria-expanded') === 'false');
 
     await page.locator('.peek-queue').hover();
     await page.waitForFunction(() => !document.querySelector('.queue-col')?.hidden);
@@ -316,10 +315,10 @@ function makeFixtureData(port) {
     await page.waitForFunction(() => document.documentElement.dataset.view === 'playing');
     await page.waitForTimeout(350);
     await take('playing');
-    const nav = await page.locator('.tide-nav').evaluate(element => ({ expanded: element.dataset.expanded, labels: [...element.querySelectorAll('.tide-nav-label')].map(label => getComputedStyle(label).display) }));
-    assert.equal(nav.expanded, 'false');
-    assert.ok(nav.labels.every(value => value === 'none'), JSON.stringify(nav));
+    // Covers are shown as they are by default; the pixel print is an opt-in.
+    assert.equal(await page.locator('.cover-halftone').count(), 0, 'covers stay unprocessed by default');
     if (shell === 'lattice') {
+      await page.evaluate(() => { localStorage.setItem('tide.desktop.pixel-covers.v1', 'on'); document.documentElement.dataset.pixelCovers = 'on'; window.dispatchEvent(new Event('tide:pixel-cover-style')); });
       await page.waitForFunction(() => document.querySelector('.lyrics-cover .cover-halftone')?.dataset.state === 'rendered', null, { timeout: 15000 });
       const ink = await page.locator('.lyrics-cover .cover-halftone').evaluate(canvas => {
         const context = canvas.getContext('2d');
@@ -348,6 +347,7 @@ function makeFixtureData(port) {
       await take('cover-cors-fallback');
       coverCorsFallbackChecked = true;
     }
+    await page.evaluate(() => { localStorage.setItem('tide.desktop.pixel-covers.v1', 'off'); document.documentElement.dataset.pixelCovers = 'off'; window.dispatchEvent(new Event('tide:pixel-cover-style')); });
 
     const stageTrigger = page.locator('.lyric-options-trigger');
     const stageSelect = page.getByRole('combobox', { name: '歌词舞台' });

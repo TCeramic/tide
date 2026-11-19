@@ -1,0 +1,627 @@
+/*
+ * 夜航期刊 Night Issue — loaded after night-tide.css.
+ * Content first: one quiet cover-colour ground, original covers, dots only where they do a job
+ * (mark, progress, loading). One skeleton, two materials: Lattice = matte ink / paper panels,
+ * Lens = the same panels as glass. Light mode is a real paper ground with dark text in both.
+ */
+
+/* ── Tokens ─────────────────────────────────────────────────────────── */
+html:not([data-mobile="true"]) {
+  --ni-sans: "Noto Sans SC", "Microsoft YaHei UI", "PingFang SC", "HarmonyOS Sans SC", system-ui, sans-serif;
+  --ni-serif: "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN", "Songti SC", "STSong", serif;
+  --ni-dot: "Doto", ui-monospace, monospace;
+  --ni-fg: #ECE8E1;
+  --ni-fg2: #A7ADB4;
+  --ni-fg3: #7D858E;
+  --ni-line: rgba(255, 255, 255, 0.10);
+  --ni-panel: #14181D;
+  --ni-panel-border: rgba(255, 255, 255, 0.05);
+  --ni-island: rgba(22, 26, 31, 0.94);
+  --ni-blur: none;
+  --ni-hover: rgba(255, 255, 255, 0.05);
+  --ni-accent: #FF6A2B;
+  --ni-accent-text: #FF7A3D;
+  --ni-on-accent: #170A04;
+  --ni-row-active: rgba(255, 106, 43, 0.10);
+  --ni-grain: rgba(236, 232, 225, 0.045);
+  --ni-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  --ni-cover-shadow: 0 16px 40px rgba(0, 0, 0, 0.30);
+  --ni-radius: 20px;
+  --ni-cover-radius: 12px;
+}
+html:not([data-mobile="true"])[data-color-mode="light"] {
+  --ni-fg: #17191C;
+  --ni-fg2: #4F555C;
+  --ni-fg3: #62686F;
+  --ni-line: rgba(23, 25, 28, 0.12);
+  --ni-panel: #FFFDF8;
+  --ni-panel-border: rgba(23, 25, 28, 0.06);
+  --ni-island: rgba(255, 253, 248, 0.94);
+  --ni-hover: rgba(23, 25, 28, 0.05);
+  --ni-accent: #E8571C;
+  --ni-accent-text: #B93D0B;
+  --ni-on-accent: #1A0A02;
+  --ni-row-active: rgba(232, 87, 28, 0.10);
+  --ni-grain: rgba(23, 25, 28, 0.05);
+  --ni-shadow: 0 12px 32px rgba(70, 50, 30, 0.12);
+  --ni-cover-shadow: 0 16px 40px rgba(70, 50, 30, 0.18);
+}
+/* Lens: the same panels, as glass over the cover-colour ground. */
+html:not([data-mobile="true"])[data-shell="lens"] {
+  --ni-panel: rgba(22, 26, 31, 0.46);
+  --ni-panel-border: rgba(255, 255, 255, 0.10);
+  --ni-island: rgba(22, 26, 31, 0.50);
+  --ni-blur: blur(24px) saturate(1.5);
+}
+html:not([data-mobile="true"])[data-shell="lens"][data-color-mode="light"] {
+  --ni-panel: rgba(255, 253, 248, 0.58);
+  --ni-panel-border: rgba(255, 255, 255, 0.85);
+  --ni-island: rgba(255, 253, 248, 0.62);
+}
+/* Older layers read --nt-*; point them at the new palette. */
+html:not([data-mobile="true"]),
+html:not([data-mobile="true"])[data-shell="lens"],
+html:not([data-mobile="true"])[data-shell="lattice"][data-color-mode="light"] {
+  --nt-accent: var(--ni-accent);
+  --nt-on-accent: var(--ni-on-accent);
+  --nt-fg: var(--ni-fg);
+  --nt-muted: var(--ni-fg2);
+  --nt-line: var(--ni-line);
+  --nt-line-strong: var(--ni-line);
+  --nt-island: var(--ni-island);
+  --nt-island-border: var(--ni-panel-border);
+  --nt-shadow: var(--ni-shadow);
+  --nt-cover-radius: var(--ni-cover-radius);
+}
+
+html:not([data-mobile="true"]) body,
+html:not([data-mobile="true"]) #app,
+html:not([data-mobile="true"]) .native-popup-layer {
+  font-family: var(--ni-sans);
+  color: var(--ni-fg);
+}
+html:not([data-mobile="true"]) #app :is(.home-grid, .browse-sheet, #lyrics) { font-variant-numeric: tabular-nums; }
+
+/* ── One background layer ──────────────────────────────────────────── */
+html:not([data-mobile="true"]) #app :is(.native-point-field, .native-set-control, .native-point-hero) { display: none !important; }
+html:not([data-mobile="true"]):not([data-emblem="liquid-metal"]) .liquid-metal-emblem { display: none !important; }
+html:not([data-mobile="true"]) #app .home-wordmark,
+html:not([data-mobile="true"]) #lyrics .lyrics-kicker { display: none !important; }
+html:not([data-mobile="true"]) #app .native-paper-source::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, var(--ni-grain) 1px, transparent 1.4px);
+  background-size: 18px 18px;
+}
+html:not([data-mobile="true"]) .tide-titlebar { color: transparent; }
+
+/* ── Top bar: navigation island with labels ────────────────────────── */
+html:not([data-mobile="true"]) #app .tide-nav {
+  height: 52px;
+  padding: 0 8px 0 16px;
+  border-radius: 16px;
+  gap: 2px;
+}
+html:not([data-mobile="true"]) #app .tide-nav,
+html:not([data-mobile="true"]) #app form.search .native-search-control {
+  background: var(--ni-island) !important;
+  border: 1px solid var(--ni-panel-border) !important;
+  box-shadow: var(--ni-shadow) !important;
+  backdrop-filter: var(--ni-blur);
+}
+html:not([data-mobile="true"]) #app .tide-brand { border-right-color: var(--ni-line); color: var(--ni-fg); height: 28px; }
+html:not([data-mobile="true"]) #app .tide-brand-word { font-size: 17px; letter-spacing: 0.14em; }
+html:not([data-mobile="true"]) #app .tide-nav .tide-nav-toggle { display: none !important; }
+html:not([data-mobile="true"]) #app .tide-nav .tide-nav-item {
+  width: auto !important;
+  min-width: 0;
+  height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 10px !important;
+  gap: 0;
+  color: var(--ni-fg2) !important;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+}
+html:not([data-mobile="true"]) #app .tide-nav .tide-nav-item .section-icon { display: none; }
+html:not([data-mobile="true"]) #app .tide-nav .tide-nav-label {
+  position: static !important;
+  display: inline !important;
+  width: auto !important;
+  height: auto !important;
+  clip: auto !important;
+  overflow: visible !important;
+  font-size: 14px !important;
+  white-space: nowrap;
+}
+html:not([data-mobile="true"]) #app .tide-nav .tide-nav-item:hover { color: var(--ni-fg) !important; background: var(--ni-hover); }
+html:not([data-mobile="true"]) #app .tide-nav .tide-nav-item[aria-current="page"] {
+  color: var(--ni-accent-text) !important;
+  background: var(--ni-row-active) !important;
+  font-weight: 700;
+}
+html:not([data-mobile="true"]) #app form.search .native-search-control,
+html:not([data-mobile="true"]) #app form.search .lg-search { height: 52px; border-radius: 16px; }
+html:not([data-mobile="true"]) #app form.search .search-input { height: 50px; color: var(--ni-fg); }
+html:not([data-mobile="true"]) #app form.search .search-input::placeholder { color: var(--ni-fg2); }
+html:not([data-mobile="true"]) #app .source-chip { background: var(--ni-hover); color: var(--ni-fg); border-radius: 10px; }
+html:not([data-mobile="true"]) #app .source-chip select { color: var(--ni-fg); }
+html:not([data-mobile="true"]) #app .search-tabs button { color: var(--ni-fg2); }
+html:not([data-mobile="true"]) #app .search-tabs button[aria-selected="true"],
+html:not([data-mobile="true"]) #app .search-tabs button.active { color: var(--ni-fg); background: var(--ni-panel); }
+
+/* Scroll surfaces leave room for the dock. */
+html:not([data-mobile="true"]) #app :is(.home-grid, .browse-sheet) { padding-bottom: 150px !important; scroll-padding-bottom: 150px; }
+
+/* ── Home ──────────────────────────────────────────────────────────── */
+html:not([data-mobile="true"]) #app .ni-home[hidden] { display: none !important; }
+html:not([data-mobile="true"]):not([data-view="playing"]) #app .ni-home:not([hidden]) {
+  display: flex !important;
+  flex-direction: column;
+  gap: 44px;
+  padding-left: max(40px, calc((100% - 1360px) / 2 + 40px)) !important;
+  padding-right: max(40px, calc((100% - 1360px) / 2 + 40px)) !important;
+  padding-top: 8px !important;
+  box-sizing: border-box;
+}
+html:not([data-mobile="true"]) #app .ni-home > * { flex: none; min-width: 0; }
+html:not([data-mobile="true"]) #app .ni-masthead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 44px;
+  font-size: 13px;
+  color: var(--ni-fg2);
+  border-bottom: 1px solid var(--ni-line);
+}
+html:not([data-mobile="true"]) #app .ni-issue-no {
+  font-family: var(--ni-dot);
+  font-weight: 900;
+  font-size: 18px;
+  letter-spacing: 0.08em;
+  color: var(--ni-accent-text);
+}
+html:not([data-mobile="true"]) #app .ni-spacer { flex: 1; }
+html:not([data-mobile="true"]) #app .ni-chip-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--ni-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ni-fg);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+html:not([data-mobile="true"]) #app .ni-chip-button:hover { background: var(--ni-hover); }
+html:not([data-mobile="true"]) #app .ni-refresh.is-busy svg { animation: ni-spin 0.9s linear infinite; }
+@keyframes ni-spin { to { transform: rotate(360deg); } }
+
+html:not([data-mobile="true"]) #app .ni-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 56px;
+  align-items: start;
+}
+html:not([data-mobile="true"]) #app .ni-lead { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+html:not([data-mobile="true"]) #app .ni-title {
+  margin: 0;
+  font-family: var(--ni-serif);
+  font-weight: 900;
+  font-size: clamp(52px, 5.4vw, 76px);
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+  color: var(--ni-fg);
+}
+html:not([data-mobile="true"]) #app .ni-note { margin: -8px 0 0; max-width: 30em; font-size: 16px; line-height: 1.75; color: var(--ni-fg2); }
+html:not([data-mobile="true"]) #app .ni-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+html:not([data-mobile="true"]) #app :is(.ni-primary, .ni-secondary) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 24px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+html:not([data-mobile="true"]) #app .ni-primary { border: 0; background: var(--ni-accent); color: var(--ni-on-accent); font-weight: 700; }
+html:not([data-mobile="true"]) #app .ni-primary:disabled { opacity: 0.5; cursor: default; }
+html:not([data-mobile="true"]) #app .ni-secondary { border: 1px solid var(--ni-line); background: var(--ni-panel); color: var(--ni-fg); backdrop-filter: var(--ni-blur); }
+html:not([data-mobile="true"]) #app :is(.ni-primary, .ni-secondary):hover { filter: brightness(1.08); }
+
+html:not([data-mobile="true"]) #app :is(.ni-first, .ni-panel) {
+  border-radius: var(--ni-radius);
+  background: var(--ni-panel);
+  border: 1px solid var(--ni-panel-border);
+  backdrop-filter: var(--ni-blur);
+}
+html:not([data-mobile="true"]) #app .ni-first {
+  display: flex;
+  align-items: stretch;
+  gap: 20px;
+  padding: 16px;
+  text-align: left;
+  color: var(--ni-fg);
+  font: inherit;
+  cursor: pointer;
+}
+html:not([data-mobile="true"]) #app .ni-first[hidden] { display: none; }
+html:not([data-mobile="true"]) #app .ni-first:hover { background: color-mix(in srgb, var(--ni-panel) 80%, var(--ni-fg) 6%); }
+html:not([data-mobile="true"]) #app .ni-first-art {
+  width: clamp(120px, 12vw, 180px);
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: var(--ni-cover-radius);
+  overflow: hidden;
+  box-shadow: var(--ni-cover-shadow);
+}
+html:not([data-mobile="true"]) #app .ni-first-meta { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-top: 4px; }
+html:not([data-mobile="true"]) #app .ni-kicker { font-size: 12px; letter-spacing: 0.18em; font-weight: 700; color: var(--ni-accent-text); }
+html:not([data-mobile="true"]) #app .ni-first-title { font-size: 24px; font-weight: 700; line-height: 1.3; }
+html:not([data-mobile="true"]) #app .ni-first-artist { font-size: 14px; color: var(--ni-fg2); }
+
+html:not([data-mobile="true"]) #app .ni-today { padding: 10px; }
+html:not([data-mobile="true"]) #app .ni-track-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+html:not([data-mobile="true"]) #app .ni-row {
+  display: grid;
+  grid-template-columns: 32px 48px minmax(0, 1fr) minmax(0, 0.6fr) 48px;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  height: 60px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ni-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+html:not([data-mobile="true"]) #app .ni-row:hover { background: var(--ni-hover); }
+html:not([data-mobile="true"]) #app .ni-row.is-current { background: var(--ni-row-active); }
+html:not([data-mobile="true"]) #app .ni-row.is-current :is(.ni-row-title, .ni-row-no) { color: var(--ni-accent-text); font-weight: 700; }
+html:not([data-mobile="true"]) #app .ni-row.unavailable { opacity: 0.45; cursor: default; }
+html:not([data-mobile="true"]) #app .ni-row-no { font-size: 13px; color: var(--ni-fg3); text-align: right; }
+html:not([data-mobile="true"]) #app .ni-row-art { width: 44px; height: 44px; border-radius: 6px; overflow: hidden; }
+html:not([data-mobile="true"]) #app .ni-row-meta { display: flex; flex-direction: column; min-width: 0; }
+html:not([data-mobile="true"]) #app :is(.ni-row-title, .ni-row-artist, .ni-row-album, .ni-card-title, .ni-card-meta) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:not([data-mobile="true"]) #app .ni-row-title { font-size: 15px; font-weight: 500; }
+html:not([data-mobile="true"]) #app :is(.ni-row-artist, .ni-row-album, .ni-row-time) { font-size: 13px; color: var(--ni-fg2); }
+html:not([data-mobile="true"]) #app .ni-row-time { text-align: right; }
+
+html:not([data-mobile="true"]) #app .ni-section { display: flex; flex-direction: column; gap: 16px; }
+html:not([data-mobile="true"]) #app .ni-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+html:not([data-mobile="true"]) #app .ni-section-title { margin: 0; font-size: 20px; font-weight: 700; color: var(--ni-fg); font-family: var(--ni-sans); }
+html:not([data-mobile="true"]) #app .ni-section-link { border: 0; background: none; padding: 6px 0; color: var(--ni-fg2); font: inherit; font-size: 13px; cursor: pointer; }
+html:not([data-mobile="true"]) #app .ni-section-link:hover { color: var(--ni-fg); }
+html:not([data-mobile="true"]) #app .ni-card-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 20px; }
+html:not([data-mobile="true"]) #app .ni-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ni-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+html:not([data-mobile="true"]) #app .ni-card-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--ni-cover-radius);
+  overflow: hidden;
+  box-shadow: var(--ni-cover-shadow);
+  transition: transform 0.2s ease;
+}
+html:not([data-mobile="true"]) #app .ni-card:hover .ni-card-art { transform: translateY(-3px); }
+html:not([data-mobile="true"]) #app .ni-card.is-current .ni-card-title { color: var(--ni-accent-text); }
+html:not([data-mobile="true"]) #app .ni-card-title { font-size: 14px; font-weight: 500; }
+html:not([data-mobile="true"]) #app .ni-card-meta { font-size: 12px; color: var(--ni-fg2); margin-top: -4px; }
+html:not([data-mobile="true"]) #app .ni-empty { margin: 0; font-size: 14px; color: var(--ni-fg2); }
+html:not([data-mobile="true"]) #app .ni-empty[hidden] { display: none; }
+html:not([data-mobile="true"]) #app :is(.ni-first-art, .ni-row-art, .ni-card-art) img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+@media (max-width: 1100px) {
+  html:not([data-mobile="true"]) #app .ni-hero { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  html:not([data-mobile="true"]) #app .ni-card-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  html:not([data-mobile="true"]) #app .ni-row { grid-template-columns: 28px 44px minmax(0, 1fr) 44px; }
+  html:not([data-mobile="true"]) #app .ni-row-album { display: none; }
+}
+
+/* ── Track rows (lists, playlists, artist, search) ─────────────────── */
+html:not([data-mobile="true"]) #app .hits .hit-row:not([hidden]) {
+  display: grid !important;
+  grid-template-columns: 32px 44px minmax(0, 1fr) minmax(0, 0.6fr) 52px 120px !important;
+  align-items: center;
+  gap: 14px !important;
+  min-height: 56px;
+  height: 56px;
+  padding: 0 12px !important;
+  border: 0 !important;
+  border-radius: 10px;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html:not([data-mobile="true"]) #app .hits .hit-row:hover,
+html:not([data-mobile="true"]) #app .hits .hit-row:focus-within { background: var(--ni-hover) !important; }
+html:not([data-mobile="true"]) #app .hits .hit-row > .track-menu { grid-column: 1 / -1; }
+html:not([data-mobile="true"]) #app .hit-index { font-size: 13px; color: var(--ni-fg3); text-align: right; font-family: var(--ni-sans) !important; font-weight: 400 !important; }
+html:not([data-mobile="true"]) #app .hit-art { position: relative; width: 40px; height: 40px; border-radius: 6px; overflow: hidden; }
+html:not([data-mobile="true"]) #app .hit-art .hit-cover { width: 40px !important; height: 40px !important; border-radius: 6px; display: block; }
+html:not([data-mobile="true"]) #app .hit-art .hit-cover-play {
+  position: absolute !important;
+  inset: 0;
+  width: 40px !important;
+  height: 40px !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  background: rgba(0, 0, 0, 0.45) !important;
+  color: #fff !important;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+html:not([data-mobile="true"]) #app .hit-row:is(:hover, :focus-within) .hit-cover-play:not(:disabled),
+html:not([data-mobile="true"]) #app .hit-cover-play:focus-visible { opacity: 1; }
+html:not([data-mobile="true"]) #app .hit-row .hit { min-width: 0; padding: 0 !important; background: none !important; border: 0 !important; text-align: left; color: var(--ni-fg); }
+html:not([data-mobile="true"]) #app .hit-row .hit-title { font-family: var(--ni-sans) !important; font-size: 15px !important; font-weight: 500 !important; color: var(--ni-fg); }
+html:not([data-mobile="true"]) #app .hit-row .hit-meta,
+html:not([data-mobile="true"]) #app .hit-row .hit-album,
+html:not([data-mobile="true"]) #app .hit-row .hit-time { font-family: var(--ni-sans) !important; font-size: 13px !important; color: var(--ni-fg2) !important; font-weight: 400 !important; }
+html:not([data-mobile="true"]) #app .hit-row .hit-time { text-align: right; }
+html:not([data-mobile="true"]) #app .hit-row .hit.is-selected .hit-title { color: var(--ni-accent-text); }
+/* like / collect / more: shown on hover, focus, or when liked. */
+html:not([data-mobile="true"]) #app .hit-row > .icon-button {
+  width: 36px !important;
+  height: 36px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ni-fg2) !important;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+html:not([data-mobile="true"]) #app .hit-row > .icon-button.on { opacity: 1; color: var(--ni-accent-text) !important; }
+html:not([data-mobile="true"]) #app .hit-row:is(:hover, :focus-within) > .icon-button,
+html:not([data-mobile="true"]) #app .hit-row > .icon-button[aria-expanded="true"] { opacity: 1; }
+html:not([data-mobile="true"]) #app .hit-row > .icon-button:hover { color: var(--ni-fg) !important; background: var(--ni-hover) !important; }
+html:not([data-mobile="true"]) #app .hit-row > .icon-button:nth-last-of-type(3) { grid-column: 6; justify-self: start; grid-row: 1; }
+html:not([data-mobile="true"]) #app .hit-row > .icon-button:nth-last-of-type(2) { grid-column: 6; justify-self: center; grid-row: 1; }
+html:not([data-mobile="true"]) #app .hit-row > .icon-button:nth-last-of-type(1) { grid-column: 6; justify-self: end; grid-row: 1; }
+html:not([data-mobile="true"]) #app .hit-row .hit.unavailable { opacity: 0.45; }
+html:not([data-mobile="true"]) #app .hits .hit-start { list-style: none; padding: 0 0 12px; }
+html:not([data-mobile="true"]) #app .hits .hit-start .text-button,
+html:not([data-mobile="true"]) #app .hits .hit-more .text-button {
+  height: 44px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ni-accent);
+  color: var(--ni-on-accent);
+  font-weight: 700;
+}
+html:not([data-mobile="true"]) #app .hits .hit-more .text-button { background: var(--ni-panel); color: var(--ni-fg); border: 1px solid var(--ni-line); font-weight: 500; }
+html:not([data-mobile="true"]) #app .hits { border: 0 !important; }
+
+/* ── Catalogue pages: playlist / album / 今日潮汐 / artist ───────────── */
+html:not([data-mobile="true"]) #app .browse-sheet {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  color: var(--ni-fg);
+}
+html:not([data-mobile="true"]) #app .browse-sheet::before { display: none !important; }
+html:not([data-mobile="true"]) #app .browse-sheet .view-bar { color: var(--ni-fg2); gap: 12px; }
+html:not([data-mobile="true"]) #app .browse-sheet .view-bar > .section-icon { display: none; }
+html:not([data-mobile="true"]) #app .browse-sheet .view-bar .text-button {
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ni-fg2);
+  font-size: 14px;
+}
+html:not([data-mobile="true"]) #app .browse-sheet .view-bar .text-button:hover { color: var(--ni-fg); background: var(--ni-hover); }
+html:not([data-mobile="true"]) #app .browse-sheet .view-bar > span:not(.section-icon) { font-size: 13px; color: var(--ni-fg2); }
+html:not([data-mobile="true"]) #app .playlist-hero:not([hidden]) {
+  display: flex !important;
+  align-items: center !important;
+  gap: 40px !important;
+  padding: 20px 0 32px !important;
+  background: none !important;
+}
+html:not([data-mobile="true"]) #app .playlist-hero .playlist-detail-art {
+  width: 184px !important;
+  height: 184px !important;
+  flex: none;
+  border-radius: var(--ni-cover-radius) !important;
+  box-shadow: var(--ni-cover-shadow);
+  border: 0 !important;
+  align-self: center !important;
+  margin: 0 !important;
+}
+html:not([data-mobile="true"]) #app .playlist-hero :is(h1, h2, .playlist-detail-title) {
+  font-family: var(--ni-serif) !important;
+  font-weight: 900 !important;
+  font-size: clamp(40px, 4.4vw, 64px) !important;
+  line-height: 1.05 !important;
+  color: var(--ni-fg) !important;
+  margin: 0 !important;
+}
+
+/* Artist header: portrait, name, one line of facts, bio, actions — all on one axis. */
+html:not([data-mobile="true"]) #app .browse-sheet.is-artist .playlist-detail-art { border-radius: 50% !important; }
+html:not([data-mobile="true"]) #app .artist-meta { display: flex; flex-direction: column; gap: 10px; min-width: 0; max-width: 760px; }
+html:not([data-mobile="true"]) #app .artist-kicker {
+  margin: 0;
+  font-family: var(--ni-sans) !important;
+  font-size: 12px !important;
+  letter-spacing: 0.24em !important;
+  font-weight: 700;
+  color: var(--ni-fg2) !important;
+}
+html:not([data-mobile="true"]) #app .artist-meta h2 { font-size: clamp(48px, 5vw, 68px) !important; line-height: 1 !important; }
+html:not([data-mobile="true"]) #app .artist-alias { margin: 0; font-size: 15px; color: var(--ni-fg2); }
+html:not([data-mobile="true"]) #app .artist-stats { display: flex; gap: 16px; margin: 0; font-size: 14px; color: var(--ni-fg2); }
+html:not([data-mobile="true"]) #app .artist-stats b { font-family: var(--ni-sans) !important; font-weight: 700; font-size: 15px; color: var(--ni-fg); }
+html:not([data-mobile="true"]) #app .artist-bio { margin: 0; font-size: 14px; line-height: 1.7; color: var(--ni-fg2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html:not([data-mobile="true"]) #app .artist-bio.is-open { display: block; }
+html:not([data-mobile="true"]) #app .artist-bio-toggle { align-self: flex-start; border: 0; background: none; padding: 0; color: var(--ni-fg); text-decoration: underline; text-underline-offset: 3px; font: inherit; font-size: 13px; cursor: pointer; }
+html:not([data-mobile="true"]) #app .artist-tabs {
+  display: flex;
+  gap: 28px;
+  margin: 0 0 20px;
+  border-bottom: 1px solid var(--ni-line);
+}
+html:not([data-mobile="true"]) #app .artist-tabs button {
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  border-radius: 0;
+  background: none;
+  color: var(--ni-fg2);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+html:not([data-mobile="true"]) #app .artist-tabs button[aria-selected="true"] { color: var(--ni-fg); font-weight: 700; border-bottom-color: var(--ni-accent); }
+html:not([data-mobile="true"]) #app .artist-album-grid { list-style: none; display: grid !important; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 24px 20px; padding: 0; }
+html:not([data-mobile="true"]) #app .artist-album { display: flex; flex-direction: column; gap: 6px; padding: 0; border: 0; background: none; color: var(--ni-fg); text-align: left; font: inherit; cursor: pointer; }
+html:not([data-mobile="true"]) #app .artist-album-art { width: 100% !important; height: auto !important; aspect-ratio: 1; border-radius: var(--ni-cover-radius); overflow: hidden; box-shadow: var(--ni-cover-shadow); }
+html:not([data-mobile="true"]) #app .artist-album-title { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:not([data-mobile="true"]) #app .artist-album-info { font-size: 12px; color: var(--ni-fg2); }
+
+/* ── Search results ────────────────────────────────────────────────── */
+html:not([data-mobile="true"]) #app .search-page-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 0 !important;
+  padding: 8px 0 20px !important;
+  background: none !important;
+  border: 0 !important;
+}
+html:not([data-mobile="true"]) #app .search-page-header::before,
+html:not([data-mobile="true"]) #app .search-page-header::after { display: none !important; }
+html:not([data-mobile="true"]) #app .search-page-header h2 {
+  margin: 0;
+  font-family: var(--ni-sans) !important;
+  font-size: 26px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  color: var(--ni-fg);
+}
+html:not([data-mobile="true"]) #app .search-page-header .text-button { height: 36px; border: 0; border-radius: 10px; background: transparent; color: var(--ni-fg2); }
+html:not([data-mobile="true"]) #app .search-page-header .text-button:hover { background: var(--ni-hover); color: var(--ni-fg); }
+html:not([data-mobile="true"]) #app .search-page:not([hidden]) .hits:has(.catalog-row) {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 28px 24px !important;
+  align-items: start;
+}
+html:not([data-mobile="true"]) #app .catalog-row { display: flex !important; flex-direction: column; gap: 10px; min-width: 0; padding: 0 !important; background: none !important; border: 0 !important; }
+html:not([data-mobile="true"]) #app .catalog-row .catalog-cover { width: 100% !important; height: auto !important; aspect-ratio: 1; border-radius: var(--ni-cover-radius); overflow: hidden; box-shadow: var(--ni-cover-shadow); }
+html:not([data-mobile="true"]) #app .hits[data-kind="artists"] .catalog-row { align-items: center; }
+html:not([data-mobile="true"]) #app .hits[data-kind="artists"] .catalog-cover { border-radius: 50% !important; }
+html:not([data-mobile="true"]) #app .catalog-row .catalog-entry { width: 100%; padding: 0 !important; border: 0; background: none !important; color: var(--ni-fg) !important; font-size: 14px !important; font-weight: 500; text-align: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:not([data-mobile="true"]) #app .hits[data-kind="artists"] .catalog-entry { text-align: center; }
+html:not([data-mobile="true"]) #app .search-page > .library-note,
+html:not([data-mobile="true"]) #app .browse-sheet > .library-note { grid-column: 1 / -1; margin: 16px 0 0; font-size: 13px; color: var(--ni-fg2); }
+
+/* ── Dock ──────────────────────────────────────────────────────────── */
+html:not([data-mobile="true"])[data-shell="lattice"] #app .dock-shell {
+  background: var(--ni-island) !important;
+  border: 1px solid var(--ni-panel-border) !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45) !important;
+}
+html:not([data-mobile="true"])[data-shell="lattice"][data-color-mode="light"] #app .dock-shell { box-shadow: 0 20px 50px rgba(70, 50, 30, 0.16) !important; }
+html:not([data-mobile="true"]) #app .dock-shell { border-radius: 20px !important; }
+html:not([data-mobile="true"]) #app .dock-shell .track-title { font-family: var(--ni-sans) !important; font-weight: 700 !important; font-size: 15px !important; color: var(--ni-fg); }
+html:not([data-mobile="true"]) #app .dock-shell .track-detail { color: var(--ni-fg2) !important; font-size: 13px; }
+html:not([data-mobile="true"]) #app .dock-shell .dock-cover { border-radius: 8px !important; overflow: hidden; }
+html:not([data-mobile="true"]) #app .dock-shell .icon-button { color: var(--ni-fg); }
+html:not([data-mobile="true"]) #app .dock-shell .icon-button.play { background: var(--ni-fg) !important; color: var(--ni-panel) !important; border: 0 !important; }
+html:not([data-mobile="true"])[data-shell="lens"] #app .dock-shell .icon-button.play { color: #0E1114 !important; }
+html:not([data-mobile="true"])[data-shell="lens"][data-color-mode="light"] #app .dock-shell .icon-button.play { color: #FFFDF8 !important; }
+
+/* ── Now playing ───────────────────────────────────────────────────── */
+html:not([data-mobile="true"]) #lyrics .lyrics-cover {
+  border-radius: 16px !important;
+  border: 0 !important;
+  box-shadow: 0 40px 80px rgba(0, 0, 0, 0.45) !important;
+  overflow: hidden;
+}
+html:not([data-mobile="true"])[data-color-mode="light"] #lyrics .lyrics-cover { box-shadow: 0 32px 70px rgba(70, 50, 30, 0.25) !important; }
+html:not([data-mobile="true"]) #lyrics .lyrics-title {
+  font-family: var(--ni-sans) !important;
+  font-weight: 900 !important;
+  font-size: 32px !important;
+  line-height: 1.2 !important;
+  color: var(--ni-fg) !important;
+  margin-top: 28px !important;
+}
+html:not([data-mobile="true"]) #lyrics .lyrics-artists { margin-top: 6px; }
+html:not([data-mobile="true"]) #lyrics .lyrics-artist { font-size: 17px !important; color: var(--ni-fg2) !important; font-family: var(--ni-sans) !important; }
+html:not([data-mobile="true"]) #lyrics .lyric-list {
+  padding-block: 38% 58% !important;
+  -webkit-mask-image: linear-gradient(transparent 0, #000 22%, #000 70%, transparent 100%);
+  mask-image: linear-gradient(transparent 0, #000 22%, #000 70%, transparent 100%);
+}
+html:not([data-mobile="true"]) #app #lyrics .lyric-list .lyric-origin,
+html:not([data-mobile="true"]) #lyrics .lyric-list .lyric-origin {
+  font-family: var(--ni-sans) !important;
+  font-weight: 700 !important;
+}
+html:not([data-mobile="true"]) #app #lyrics .lyric-list li.lyric-current .lyric-origin,
+html:not([data-mobile="true"]) #lyrics .lyric-list li.lyric-current .lyric-origin { font-weight: 900 !important; }
+html:not([data-mobile="true"]) #lyrics .lyric-list li.lyric-current { text-shadow: 0 0 24px color-mix(in srgb, var(--cover-tint, var(--ni-accent)) 45%, transparent); }
+html:not([data-mobile="true"]) #lyrics .lyric-list .lyric-trans { color: var(--ni-fg2) !important; opacity: 1 !important; font-family: var(--ni-sans) !important; }
+html:not([data-mobile="true"])[data-lyric-font="serif"] #lyrics .lyric-list .lyric-origin { font-family: var(--ni-serif) !important; }
+
+/* Fixes: older cover-slot sizing and the old top bar band. */
+html:not([data-mobile="true"]) #app .topbar { background: transparent !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; }
+html:not([data-mobile="true"]) #app .topbar::before, html:not([data-mobile="true"]) #app .topbar::after { display: none !important; }
+html:not([data-mobile="true"]) #app .ni-first-art { align-self: flex-start; height: clamp(120px, 12vw, 180px) !important; min-height: 0 !important; }
+html:not([data-mobile="true"]) #app .ni-card-art { height: auto !important; min-height: 0 !important; aspect-ratio: 1 / 1 !important; flex: none !important; }
+html:not([data-mobile="true"]) #app .ni-row-art { min-height: 0 !important; flex: none; }
+
+html:not([data-mobile="true"]) #app .browse-sheet li.hit-row::before { content: none !important; display: none !important; }
+html:not([data-mobile="true"]) #app .browse-sheet li.hit-row { border-bottom: 0 !important; }
+/* Outrank the older Lattice "opaque panel" rule: pages sit directly on the ground. */
+html:not([data-mobile="true"])[data-shell][data-color-mode]:not([data-ni-off]) :is(#app .topbar, #app .browse-sheet, #app .search-page) {
+  background: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+/* Artist portrait stays a circle. */
+html:not([data-mobile="true"]) #app .browse-sheet.is-artist .playlist-hero .playlist-detail-art { flex: 0 0 184px !important; width: 184px !important; height: 184px !important; min-width: 184px; aspect-ratio: 1; }
+/* Lyrics follow the page ink in both modes. */
+html:not([data-mobile="true"]) #lyrics { --lyric-ink: var(--ni-fg); --lyric-base: color-mix(in srgb, var(--ni-fg) 42%, transparent); }
+html:not([data-mobile="true"]) #lyrics .lyric-list li { color: var(--ni-fg) !important; text-shadow: none !important; filter: none !important; }
+html:not([data-mobile="true"]) #lyrics .lyric-list li:not(.lyric-current) { opacity: 0.4 !important; }
+html:not([data-mobile="true"]) #lyrics .lyric-list li.lyric-current { opacity: 1 !important; }
+html:not([data-mobile="true"]) #lyrics .lyric-list .lyric-trans { text-shadow: none !important; }
+html:not([data-mobile="true"]) #lyrics :is(.lyrics-title, .lyrics-artist) { text-shadow: none !important; }
+html:not([data-mobile="true"]) #lyrics .lyrics-block {
+  --tide-fg: var(--ni-fg);
+  --tide-muted: var(--ni-fg2);
+  --lyric-ink: var(--ni-fg);
+  --lyric-base: color-mix(in srgb, var(--ni-fg) 42%, transparent);
+}
