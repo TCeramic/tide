@@ -751,52 +751,11 @@ html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-time {
   letter-spacing: 0.02em;
   color: var(--ni-fg2);
 }
-html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-track { position: relative; flex: 1; min-width: 60px; height: 16px; }
-html:not([data-mobile="true"])[data-shell] #app .dock-shell :is(.dock-seek-dots, .dock-seek-fill) {
-  position: absolute;
-  left: 0;
-  top: 5px;
-  height: 6px;
-  border-radius: 3px;
-  background-image: none !important;
-  pointer-events: none;
-}
-html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-dots { right: 0; background: color-mix(in srgb, var(--ni-fg) 14%, transparent) !important; }
-html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-fill { width: var(--seek-p, 0%); min-width: 6px; background: color-mix(in srgb, var(--ni-fg) 82%, transparent) !important; filter: none !important; }
-html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-head {
-  position: absolute;
-  top: 2px;
-  left: var(--seek-p, 0%);
-  width: 12px;
-  height: 12px;
-  margin-left: -6px;
-  border-radius: 50%;
-  background: var(--ni-fg);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-track[data-playing="true"] .dock-seek-fill { transition: width 1s linear; }
-html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-track[data-playing="true"] .dock-seek-head { transition: left 1s linear, opacity 0.15s ease; }
-html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-track:is(:hover, :focus-within) .dock-seek-head { opacity: 1; }
-html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-track :is(.lx-progress, .native-point-range, .native-point-progress) {
-  position: absolute !important;
-  inset: -6px 0 !important;
-  width: 100% !important;
-  height: auto !important;
-  margin: 0 !important;
-  background: none !important;
-}
-html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-track .lx-canvas { display: none !important; }
-html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-track input[type="range"] {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
+/* The progress keeps its original look: the Lattice dot-particle bar, the Lens slider. */
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek { height: 26px !important; }
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-track { position: relative; flex: 1; min-width: 60px; display: flex; align-items: center; height: 26px; }
+html:not([data-mobile="true"])[data-shell="lattice"] #app .dock-shell .dock-seek-track .native-point-range { display: block !important; width: 100% !important; height: 26px !important; margin: 0 !important; }
+html:not([data-mobile="true"])[data-shell="lens"] #app .dock-shell .dock-seek-track input[type="range"] { width: 100%; margin: 0; }
 html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek .seek-preview { display: none !important; }
 
 /* Like (a soft disc) and play mode. */

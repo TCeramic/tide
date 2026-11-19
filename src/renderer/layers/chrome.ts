@@ -187,16 +187,7 @@ export function mountChrome(root: HTMLElement): {
   timeTotal.className = "dock-time dock-time-total";
   const seekTrack = document.createElement("div");
   seekTrack.className = "dock-seek-track";
-  const seekDots = document.createElement("span");
-  seekDots.className = "dock-seek-dots";
-  seekDots.setAttribute("aria-hidden", "true");
-  const seekFill = document.createElement("span");
-  seekFill.className = "dock-seek-fill";
-  seekFill.setAttribute("aria-hidden", "true");
-  const seekHead = document.createElement("span");
-  seekHead.className = "dock-seek-head";
-  seekHead.setAttribute("aria-hidden", "true");
-  seekTrack.append(seekDots, seekFill, seekHead, seek);
+  seekTrack.append(seek);
   const paintSeek = () => {
     const total = Number(seek.max);
     seekTrack.style.setProperty("--seek-p", `${total > 0 ? Math.min(100, Number(seek.value) / total * 100) : 0}%`);
