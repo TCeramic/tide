@@ -1,7 +1,9 @@
 import type { HealthStatus, PlaybackSnapshot } from "../../shared/contract";
 import {
+  Captions,
   Compass,
   Heart,
+  ListMusic,
   Pause,
   Play,
   Repeat,
@@ -81,9 +83,6 @@ export function mountChrome(root: HTMLElement): {
     const next = PLAY_MODES[(index + 1) % PLAY_MODES.length] ?? PLAY_MODES[0];
     void window.tide.setMode({ repeat: next.repeat, shuffle: next.shuffle, explore: next.explore });
   });
-  const controls = document.createElement("div");
-  controls.className = "transport-controls";
-  controls.append(prev, play, next, mode);
 
   const cover = document.createElement("button");
   cover.type = "button";
@@ -113,7 +112,7 @@ export function mountChrome(root: HTMLElement): {
   const title = document.createElement("span");
   title.className = "track-title";
   const marquee = mountMarquee(title);
-  titleRow.append(like, title);
+  titleRow.append(title);
   const detail = document.createElement("span");
   detail.className = "track-detail";
   meta.append(titleRow, detail);
@@ -169,6 +168,7 @@ export function mountChrome(root: HTMLElement): {
     adjustingVolume = false;
   });
   volume.addEventListener("input", () => {
+    volume.style.setProperty("--vol", `${volume.value}%`);
     void window.tide.setVolume(Number(volume.value) / 100);
   });
 
@@ -180,26 +180,71 @@ export function mountChrome(root: HTMLElement): {
   volumeWrap.className = "volume";
   volumeWrap.append(volumeIcon, volume);
 
+  // 夜航期刊 dock: one slim row — song, three controls, an inline dot progress, tools.
+  const timeNow = document.createElement("span");
+  timeNow.className = "dock-time dock-time-now";
+  const timeTotal = document.createElement("span");
+  timeTotal.className = "dock-time dock-time-total";
+  const seekTrack = document.createElement("div");
+  seekTrack.className = "dock-seek-track";
+  const seekDots = document.createElement("span");
+  seekDots.className = "dock-seek-dots";
+  seekDots.setAttribute("aria-hidden", "true");
+  const seekFill = document.createElement("span");
+  seekFill.className = "dock-seek-fill";
+  seekFill.setAttribute("aria-hidden", "true");
+  const seekHead = document.createElement("span");
+  seekHead.className = "dock-seek-head";
+  seekHead.setAttribute("aria-hidden", "true");
+  seekTrack.append(seekDots, seekFill, seekHead, seek);
+  const paintSeek = () => {
+    const total = Number(seek.max);
+    seekTrack.style.setProperty("--seek-p", `${total > 0 ? Math.min(100, Number(seek.value) / total * 100) : 0}%`);
+    timeNow.textContent = formatTime(Number(seek.value));
+    timeTotal.textContent = formatTime(total);
+  };
+  seek.addEventListener("input", paintSeek);
   const seekRow = document.createElement("div");
   seekRow.className = "dock-seek";
-  seekRow.append(seek);
+  seekRow.append(timeNow, seekTrack, timeTotal);
   seekRow.append(seekPreview);
+  // Pill dock: a large play disc, the title centred over the progress, like and play mode.
+  // Previous / next, volume, lyrics and queue live in a small tools pill above it.
+  const center = document.createElement("div");
+  center.className = "dock-center";
+  center.append(meta, seekRow);
+  const side = document.createElement("div");
+  side.className = "dock-side";
+  side.append(like, mode);
   const dockMain = document.createElement("div");
   dockMain.className = "dock-main";
-  dockMain.append(cover, meta, controls, volumeWrap);
-  transport.append(dockMain, seekRow);
+  dockMain.append(cover, play, center, side);
+  transport.append(dockMain);
+  const lyricsButton = iconButton("歌词", "Captions", Captions, ICON_SIZE.control);
+  lyricsButton.classList.add("dock-lyrics");
+  lyricsButton.addEventListener("click", toggleNowPlaying);
+  const queueButton = iconButton("播放队列", "ListMusic", ListMusic, ICON_SIZE.control);
+  queueButton.addEventListener("click", () => document.querySelector<HTMLButtonElement>(".corner-queue")?.click());
+  const pillDivider = document.createElement("span");
+  pillDivider.className = "dock-pill-divider";
+  pillDivider.setAttribute("aria-hidden", "true");
+  const pill = document.createElement("div");
+  pill.className = "dock-pill";
+  pill.setAttribute("role", "toolbar");
+  pill.setAttribute("aria-label", "播放工具");
+  pill.append(prev, next, pillDivider, volumeWrap, lyricsButton, queueButton);
   const dock=document.createElement("div");dock.className="dock-shell";dock.append(transport);
-  const zone=document.createElement("div");zone.className="dock-trigger";zone.setAttribute("aria-label","显示播放栏");root.append(dock,zone);
+  const zone=document.createElement("div");zone.className="dock-trigger";zone.setAttribute("aria-label","显示播放栏");root.append(dock,pill,zone);
   const abort=new AbortController();let hideTimer=0;
   const html=document.documentElement;
   // Browsing pages keep the dock pinned; the now-playing view is immersive and hides it.
   const immersive=()=>html.dataset.view==="playing";
   const conceal=()=>{html.dataset.dockVisible=immersive()?"false":"true";};
   const showDock=()=>{clearTimeout(hideTimer);html.dataset.dockVisible="true";};
-  const hideDock=()=>{clearTimeout(hideTimer);hideTimer=window.setTimeout(()=>{if(!dock.matches(":hover")&&!zone.matches(":hover")&&!dock.querySelector(":focus-visible"))conceal();},260);};
-  for(const el of [zone,dock]){el.addEventListener("pointerenter",showDock,{signal:abort.signal});el.addEventListener("pointerleave",hideDock,{signal:abort.signal});}dock.addEventListener("focusin",showDock,{signal:abort.signal});dock.addEventListener("focusout",hideDock,{signal:abort.signal});
+  const hideDock=()=>{clearTimeout(hideTimer);hideTimer=window.setTimeout(()=>{if(!dock.matches(":hover")&&!zone.matches(":hover")&&!pill.matches(":hover")&&!dock.querySelector(":focus-visible")&&!pill.querySelector(":focus-visible"))conceal();},260);};
+  for(const el of [zone,dock,pill]){el.addEventListener("pointerenter",showDock,{signal:abort.signal});el.addEventListener("pointerleave",hideDock,{signal:abort.signal});}for(const el of [dock,pill]){el.addEventListener("focusin",showDock,{signal:abort.signal});el.addEventListener("focusout",hideDock,{signal:abort.signal});}
   window.addEventListener("blur",conceal,{signal:abort.signal});
-  document.addEventListener("pointerdown",e=>{if(e.target instanceof Node&&!dock.contains(e.target)&&!zone.contains(e.target))conceal();},{signal:abort.signal});
+  document.addEventListener("pointerdown",e=>{if(e.target instanceof Node&&!dock.contains(e.target)&&!zone.contains(e.target)&&!pill.contains(e.target))conceal();},{signal:abort.signal});
   const viewWatch=new MutationObserver(conceal);viewWatch.observe(html,{attributes:true,attributeFilter:["data-view"]});abort.signal.addEventListener("abort",()=>viewWatch.disconnect());
   conceal();const dockResize=new ResizeObserver(()=>dock.style.setProperty("--dock-shell-h",`${transport.getBoundingClientRect().height}px`));dockResize.observe(transport);
 
@@ -216,7 +261,8 @@ export function mountChrome(root: HTMLElement): {
     const error = snapshot.error ? ERROR_LABEL[snapshot.error] : "";
     const position = formatTime(snapshot.positionMs);
     const duration = formatTime(track?.durationMs ?? 0);
-    const detailText = error ? `${status} · ${error}` : `${track?.artist ?? "潮汐"} · ${status} · ${position} / ${duration}`;
+    void position; void duration;
+    const detailText = error ? `${status} · ${error}` : snapshot.status === "loading" ? `${track?.artist ?? "潮汐"} · ${status}` : (track?.artist ?? "潮汐");
     if (detail.textContent !== detailText) detail.textContent = detailText;
 
     like.hidden = !track;
@@ -237,7 +283,7 @@ export function mountChrome(root: HTMLElement): {
 
     const modeNow = PLAY_MODES[modeIndex(snapshot)] ?? PLAY_MODES[0];
     mode.setAttribute("aria-label", modeNow.label);
-    mode.setAttribute("aria-pressed", "true");
+    mode.removeAttribute("aria-pressed"); // a cycle button, not a toggle
     const modeIcon = modeNow.label === "单曲循环" ? Repeat1 : modeNow.label === "随机" ? Shuffle : modeNow.label === "顺序" ? Compass : Repeat;
     const modeName = modeNow.label === "单曲循环" ? "Repeat1" : modeNow.label === "随机" ? "Shuffle" : modeNow.label === "顺序" ? "Compass" : "Repeat";
     setIcon(mode, modeName, modeIcon, ICON_SIZE.control);
@@ -251,8 +297,11 @@ export function mountChrome(root: HTMLElement): {
     seek.disabled = !track;
     if (!seeking) seek.value = String(Math.min(snapshot.positionMs, durationMs));
     seek.dataset.playing = String(snapshot.status === "playing");
+    seekTrack.dataset.playing = String(snapshot.status === "playing" && !seeking);
+    paintSeek();
     seek.dispatchEvent(new Event("tide:progress"));
     if (!adjustingVolume) volume.value = String(Math.round(snapshot.volume * 100));
+    volume.style.setProperty("--vol", `${volume.value}%`);
   };
 
   const setHealth = (status: HealthStatus) => {
@@ -275,6 +324,7 @@ export function mountChrome(root: HTMLElement): {
       stopLiked();
       stopView();
       marquee.destroy();
+      pill.remove();
       root.replaceChildren();
     },
   };

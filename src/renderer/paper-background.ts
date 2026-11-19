@@ -114,8 +114,8 @@ export function mountPaperBackground(root: HTMLElement, invalidate: () => void) 
   // its hue in both modes and the light mode stops looking like a grey wash over the photo.
   const toneMap=(list:number[][])=>{const light=(current?.shell==='lattice'?current.latticeMode:current?.lensMode)==='light';
     return list.map(color=>{const [r,g,b,a=1]=color as [number,number,number,number?];const luma=r*.2126+g*.7152+b*.0722;
-      // 夜航期刊: a quiet ink / paper ground that only leans toward the cover colours.
-      const target=light?luma*.10+.865:luma*.16+.032,chroma=light?.5:.85;
+      // The flowing cover-colour mesh, a touch calmer than before so text stays readable.
+      const target=light?luma*.38+.50:luma*.46+.014,chroma=light?1.35:1.1;
       const clamp=(value:number)=>Math.min(1,Math.max(0,value));
       return [clamp(target+(r-luma)*chroma),clamp(target+(g-luma)*chroma),clamp(target+(b-luma)*chroma),a];});};
   let displayed: number[][] = colors.map(color=>getShaderColorFromString(color));
@@ -123,7 +123,7 @@ export function mountPaperBackground(root: HTMLElement, invalidate: () => void) 
   const uniforms = () => ({
     u_environment:environment(),u_environmentMix:0,u_bitStyle:0,u_lightMode:(current?.shell==='lattice'?current?.latticeMode:current?.lensMode)==='light'?1:0,
     u_beat:beat,u_pixels:0,u_coverMix:0,u_cover:cover,u_previousCover:previousCover,u_coverFade:coverFade,
-    u_colors: toneMap(rotatedColors()), u_colorsCount: displayed.length, u_distortion: 0.45, u_swirl: 0.35, u_grainMixer: 0.03, u_grainOverlay: 0.025,
+    u_colors: toneMap(rotatedColors()), u_colorsCount: displayed.length, u_distortion: 0.72, u_swirl: 0.65, u_grainMixer: 0.03, u_grainOverlay: 0.025,
     u_fit: 2, u_scale: 1, u_rotation: 0, u_originX: 0.5, u_originY: 0.5, u_offsetX: 0, u_offsetY: 0, u_worldWidth: 0, u_worldHeight: 0,
   });
   const palette = (event: Event) => {

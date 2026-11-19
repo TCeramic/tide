@@ -625,3 +625,278 @@ html:not([data-mobile="true"]) #lyrics .lyrics-block {
   --lyric-ink: var(--ni-fg);
   --lyric-base: color-mix(in srgb, var(--ni-fg) 42%, transparent);
 }
+
+/* ── Dock: pill ──────────────────────────────────────────────────────
+ * [ ( ▶ ) ·  title · artist  ·  00:37 ━━━━━━━━ 03:45  · (♡) ⇄ ]
+ * with a small tools pill above (⏮ ⏭ | 🔊 ━ 歌词 队列) that appears on hover.
+ */
+html:not([data-mobile="true"])[data-shell] #app .dock-shell {
+  width: min(760px, calc(100% - 64px)) !important;
+  bottom: 22px !important;
+  border-radius: 999px !important;
+}
+html:not([data-mobile="true"])[data-shell] #app .dock-shell > .lg-canvas { border-radius: 999px !important; }
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .transport {
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 10px 18px 10px 10px !important;
+  border-radius: 999px !important;
+  display: block !important;
+}
+html:not([data-mobile="true"])[data-shell="lattice"] #app .dock-shell .transport,
+html:not([data-mobile="true"])[data-shell] .dock-pill {
+  background: var(--ni-island) !important;
+  border: 1px solid var(--ni-panel-border) !important;
+}
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-main {
+  display: grid !important;
+  grid-template-columns: 64px minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 0 18px !important;
+  width: 100% !important;
+  height: 64px;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-cover { display: none !important; }
+
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .icon-button,
+html:not([data-mobile="true"])[data-shell] .dock-pill .icon-button {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline-offset: 2px;
+  color: var(--ni-fg2) !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+}
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .icon-button::before,
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .icon-button::after { display: none !important; }
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .icon-button:not(:disabled):hover,
+html:not([data-mobile="true"])[data-shell] .dock-pill .icon-button:not(:disabled):hover { color: var(--ni-fg) !important; background: var(--ni-hover) !important; }
+html:not([data-mobile="true"])[data-shell] :is(#app .dock-shell, .dock-pill) .icon-button:disabled { opacity: 0.35; }
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .icon-button[hidden] { display: none !important; }
+
+/* The play disc. */
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .icon-button.play {
+  width: 64px !important;
+  height: 64px !important;
+  background: var(--ni-fg) !important;
+  color: var(--ni-panel) !important;
+}
+html:not([data-mobile="true"])[data-shell="lens"] #app .dock-shell .icon-button.play { color: #0E1114 !important; }
+html:not([data-mobile="true"])[data-shell="lens"][data-color-mode="light"] #app .dock-shell .icon-button.play { color: #FFFDF8 !important; }
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .icon-button.play:hover { transform: scale(1.04); background: var(--ni-fg) !important; color: var(--ni-panel) !important; }
+html:not([data-mobile="true"])[data-shell="lens"] #app .dock-shell .icon-button.play:hover { color: #0E1114 !important; }
+html:not([data-mobile="true"])[data-shell="lens"][data-color-mode="light"] #app .dock-shell .icon-button.play:hover { color: #FFFDF8 !important; }
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .icon-button.play svg { width: 24px; height: 24px; }
+
+/* Title centred over the progress. */
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-center { display: flex; flex-direction: column; justify-content: center; gap: 8px; min-width: 0; }
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .meta {
+  display: flex !important;
+  flex-direction: row !important;
+  justify-content: center;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  height: auto !important;
+}
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .title-row { display: block !important; flex: 0 1 auto; width: auto !important; min-width: 0; max-width: 70%; height: auto !important; }
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .track-title {
+  display: block !important;
+  width: auto !important;
+  max-width: 100% !important;
+  font-family: var(--ni-sans) !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  line-height: 20px !important;
+  color: var(--ni-fg) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-align: center;
+}
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .track-detail {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 12px !important;
+  line-height: 20px !important;
+  color: var(--ni-fg2) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek {
+  position: relative;
+  display: flex !important;
+  align-items: center;
+  gap: 12px;
+  height: 16px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  min-width: 0;
+}
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-time {
+  flex: none;
+  font-family: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--ni-fg2);
+}
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-track { position: relative; flex: 1; min-width: 60px; height: 16px; }
+html:not([data-mobile="true"])[data-shell] #app .dock-shell :is(.dock-seek-dots, .dock-seek-fill) {
+  position: absolute;
+  left: 0;
+  top: 5px;
+  height: 6px;
+  border-radius: 3px;
+  background-image: none !important;
+  pointer-events: none;
+}
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-dots { right: 0; background: color-mix(in srgb, var(--ni-fg) 14%, transparent) !important; }
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-fill { width: var(--seek-p, 0%); min-width: 6px; background: color-mix(in srgb, var(--ni-fg) 82%, transparent) !important; filter: none !important; }
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-head {
+  position: absolute;
+  top: 2px;
+  left: var(--seek-p, 0%);
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--ni-fg);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-track[data-playing="true"] .dock-seek-fill { transition: width 1s linear; }
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-track[data-playing="true"] .dock-seek-head { transition: left 1s linear, opacity 0.15s ease; }
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-track:is(:hover, :focus-within) .dock-seek-head { opacity: 1; }
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-track :is(.lx-progress, .native-point-range, .native-point-progress) {
+  position: absolute !important;
+  inset: -6px 0 !important;
+  width: 100% !important;
+  height: auto !important;
+  margin: 0 !important;
+  background: none !important;
+}
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-track .lx-canvas { display: none !important; }
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek-track input[type="range"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-seek .seek-preview { display: none !important; }
+
+/* Like (a soft disc) and play mode. */
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .dock-side { display: flex; align-items: center; gap: 6px; }
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .icon-button.like {
+  width: 44px !important;
+  height: 44px !important;
+  background: color-mix(in srgb, var(--ni-fg) 10%, transparent) !important;
+  color: var(--ni-fg) !important;
+}
+html:not([data-mobile="true"])[data-shell] #app .dock-shell .icon-button.like.on { color: var(--ni-accent-text) !important; }
+
+/* Tools pill above the dock; shows while the dock is hovered or focused. */
+html:not([data-mobile="true"]) .dock-pill {
+  position: absolute;
+  z-index: 12;
+  left: 50%;
+  bottom: 118px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 48px;
+  padding: 0 8px;
+  border-radius: 999px;
+  box-shadow: var(--ni-shadow);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  transform: translate(-50%, 8px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease 0.35s, transform 0.2s ease 0.35s;
+}
+html:not([data-mobile="true"])[data-shell="lens"] .dock-pill { background: var(--ni-island) !important; }
+html:not([data-mobile="true"])[data-dock-visible="true"] .dock-shell:is(:hover, :focus-within) ~ .dock-pill,
+html:not([data-mobile="true"])[data-dock-visible="true"] .dock-pill:is(:hover, :focus-within) {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+  transition-delay: 0s;
+}
+html:not([data-mobile="true"]) .dock-pill .dock-pill-divider { width: 1px; height: 20px; margin: 0 6px; background: var(--ni-line); }
+html:not([data-mobile="true"])[data-shell] .dock-pill .volume {
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+  width: auto !important;
+  height: 36px !important;
+  margin: 0 4px !important;
+  padding: 0 4px;
+  color: var(--ni-fg2);
+}
+html:not([data-mobile="true"])[data-shell] .dock-pill .volume .volume-icon { display: inline-flex; width: 18px; height: 18px; color: var(--ni-fg2); }
+html:not([data-mobile="true"])[data-shell] .dock-pill .volume :is(.lx-slider, .native-point-range) {
+  position: relative !important;
+  width: 80px !important;
+  height: 20px !important;
+  margin: 0 !important;
+  background: none !important;
+}
+html:not([data-mobile="true"])[data-shell] .dock-pill .volume .lx-canvas { display: none !important; }
+html:not([data-mobile="true"])[data-shell] .dock-pill .volume input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: static !important;
+  width: 80px !important;
+  height: 20px !important;
+  margin: 0;
+  background: transparent !important;
+  cursor: pointer;
+  opacity: 1 !important;
+}
+html:not([data-mobile="true"])[data-shell] .dock-pill .volume input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--ni-fg) var(--vol, 80%), color-mix(in srgb, var(--ni-fg) 18%, transparent) var(--vol, 80%));
+}
+html:not([data-mobile="true"])[data-shell] .dock-pill .volume input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--ni-fg);
+  border: 0;
+}
+html:not([data-mobile="true"]) .dock-pill .icon-button.dock-lyrics { }
+
+@media (max-width: 760px) {
+  html:not([data-mobile="true"])[data-shell] #app .dock-shell .track-detail { display: none; }
+}
+/* Pages leave room for the dock. */
+html:not([data-mobile="true"]) #app :is(.home-grid, .browse-sheet) { padding-bottom: 130px !important; }
+
+/* Mini player and full screen sit on the right, beside the window's own minimise button. */
+html:not([data-mobile="true"]) :is(.mini-toggle, .fullscreen-toggle) {
+  left: auto !important;
+  top: 4px !important;
+  color: var(--ni-fg) !important;
+}
+html:not([data-mobile="true"]) .fullscreen-toggle { right: 146px !important; }
+html:not([data-mobile="true"]) .mini-toggle { right: 178px !important; }
+html:not([data-mobile="true"])[data-fullscreen="true"] .fullscreen-toggle { right: 14px !important; }
+html:not([data-mobile="true"])[data-fullscreen="true"] .mini-toggle { right: 46px !important; }

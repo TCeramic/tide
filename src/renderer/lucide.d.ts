@@ -21,6 +21,7 @@ declare module "lucide" {
   export const Keyboard: IconNode;
   export const List: IconNode;
   export const ListMusic: IconNode;
+  export const Captions: IconNode;
   export const LogIn: IconNode;
   export const MoreHorizontal: IconNode;
   export const Music2: IconNode;
